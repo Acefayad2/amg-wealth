@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Insurance Intake | AMG</title>
+  <meta name="description" content="Complete your AMG insurance intake step by step and download your own PDF copy.">
+  <link rel="icon" href="/assets/logo-mark.webp" type="image/webp">
+  <link rel="stylesheet" href="/intake/intake.css">
+  <script type="module" src="/intake/dist/app.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <a class="brand" href="/" aria-label="AMG home"><img src="/matchups/amg-logo.webp" alt="" width="48" height="48"><span><strong>AMG</strong><small>Anointed Money Group</small></span></a>
+    <span class="page-label">Insurance intake</span>
+  </header>
+  <main>
+    <article class="guided-card" aria-labelledby="step-title">
+      <div class="progress-copy"><span id="step-group">Getting started</span><span id="step-count"></span></div>
+      <progress id="progress" aria-label="Intake progress" max="1" value="0"></progress>
+      <div class="stage-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8 11h8M8 15h8"/></svg></div>
+      <h1 id="step-title" tabindex="-1">Your insurance intake, one step at a time.</h1>
+      <p class="step-description" id="step-description">Complete the same information as your paper intake, then download a PDF for your records and your agent.</p>
+      <div id="welcome">
+        <div class="privacy-note"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><strong>Your answers stay on this device.</strong><p>Nothing is uploaded, emailed, or saved by this website. Keep this page open until you download your PDF. Closing or refreshing it clears your answers.</p></div></div>
+        <div class="welcome-details"><p><strong>Have these ready</strong><br>Policy and agent details, beneficiaries, current medications, and health history.</p><p>You can go back to edit any answer, skip unused entries, and review everything before downloading.</p></div>
+        <button type="button" class="primary" id="start">Start intake <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+      </div>
+      <form id="intake-form" autocomplete="off" hidden novalidate>
+        <div id="fields"></div>
+        <div id="review" hidden></div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <div class="actions"><button type="button" class="secondary" id="back"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12H5m6 6-6-6 6-6"/></svg>Back</button><button type="submit" class="primary" id="continue">Continue</button></div>
+        <button type="button" class="review-shortcut" id="review-shortcut">Review & download at any time</button>
+        <p class="reassurance" id="reassurance">Your progress is kept only while this page stays open.</p>
+      </form>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </article>
+    <footer class="flow-footer"><p>AMG Insurance Intake<br>A separate form from CFT signup and appointment booking.</p><p>Download only on a device you trust. Your PDF may contain sensitive personal, financial, and health information.</p></footer>
+    <noscript><p class="noscript">JavaScript is needed to fill this form and create your PDF. Please enable it and reopen this page.</p></noscript>
+  </main>
+</body>
+</html>

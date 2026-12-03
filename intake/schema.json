@@ -1,0 +1,1811 @@
+[
+  {
+    "title": "Let’s start with your policy.",
+    "group": "Policy details",
+    "fields": [
+      {
+        "id": "agent",
+        "label": "Agent",
+        "type": "text"
+      },
+      {
+        "id": "agent2",
+        "label": "Second agent",
+        "type": "text"
+      },
+      {
+        "id": "carrier",
+        "label": "Carrier",
+        "type": "text"
+      },
+      {
+        "id": "product",
+        "label": "Product",
+        "type": "text"
+      },
+      {
+        "id": "face_amount",
+        "label": "Face amount ($)",
+        "type": "text"
+      },
+      {
+        "id": "premium",
+        "label": "Premium ($)",
+        "type": "text"
+      },
+      {
+        "id": "draft_type",
+        "label": "Draft type",
+        "type": "text"
+      }
+    ],
+    "description": "Enter the agent and proposed policy details. Leave anything you do not know blank."
+  },
+  {
+    "title": "Bank and payment details",
+    "group": "Payment",
+    "fields": [
+      {
+        "id": "bank_name",
+        "label": "Bank name",
+        "type": "text"
+      },
+      {
+        "id": "routing_number",
+        "label": "Routing number",
+        "type": "private"
+      },
+      {
+        "id": "account_number",
+        "label": "Account number",
+        "type": "private"
+      },
+      {
+        "id": "acct_checking",
+        "label": "Checking",
+        "type": "checkbox"
+      },
+      {
+        "id": "acct_savings",
+        "label": "Savings",
+        "type": "checkbox"
+      }
+    ],
+    "description": "These details are included only in your downloaded PDF. Nothing is sent or charged."
+  },
+  {
+    "title": "Tell us about the proposed insured.",
+    "group": "Personal information",
+    "fields": [
+      {
+        "id": "name",
+        "label": "Full legal name",
+        "type": "text"
+      },
+      {
+        "id": "sex",
+        "label": "Sex (M/F)",
+        "type": "text"
+      },
+      {
+        "id": "dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number"
+      },
+      {
+        "id": "ssn",
+        "label": "Social Security number",
+        "type": "private"
+      },
+      {
+        "id": "dl_number",
+        "label": "Driver’s license number",
+        "type": "text"
+      },
+      {
+        "id": "phone",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "email",
+        "label": "Email address",
+        "type": "email"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "A little more about you",
+    "group": "Personal information",
+    "fields": [
+      {
+        "id": "height",
+        "label": "Height",
+        "type": "text"
+      },
+      {
+        "id": "weight",
+        "label": "Weight (lbs)",
+        "type": "text"
+      },
+      {
+        "id": "wt_change",
+        "label": "Weight change in the last 12 months?",
+        "type": "text"
+      },
+      {
+        "id": "wt_reason",
+        "label": "Reason and amount of weight change",
+        "type": "textarea"
+      },
+      {
+        "id": "address",
+        "label": "Home address",
+        "type": "text"
+      },
+      {
+        "id": "city",
+        "label": "City",
+        "type": "text"
+      },
+      {
+        "id": "state",
+        "label": "State",
+        "type": "text"
+      },
+      {
+        "id": "zip",
+        "label": "ZIP code",
+        "type": "text"
+      }
+    ],
+    "description": "If your weight changed in the last 12 months, include the reason and amount."
+  },
+  {
+    "title": "Family and citizenship",
+    "group": "Personal information",
+    "fields": [
+      {
+        "id": "ms_single",
+        "label": "Single",
+        "type": "checkbox"
+      },
+      {
+        "id": "ms_married",
+        "label": "Married",
+        "type": "checkbox"
+      },
+      {
+        "id": "ms_widowed",
+        "label": "Widowed",
+        "type": "checkbox"
+      },
+      {
+        "id": "ms_divorced",
+        "label": "Divorced",
+        "type": "checkbox"
+      },
+      {
+        "id": "dependents",
+        "label": "Number of dependents",
+        "type": "number"
+      },
+      {
+        "id": "children_u18",
+        "label": "Number of children under 18",
+        "type": "number"
+      },
+      {
+        "id": "us_citizen",
+        "label": "Are you a US citizen or permanent resident?",
+        "type": "yesno"
+      },
+      {
+        "id": "birthplace_country",
+        "label": "Birthplace (country)",
+        "type": "text"
+      },
+      {
+        "id": "birthplace_city",
+        "label": "If born in the US, city",
+        "type": "text"
+      },
+      {
+        "id": "citizenship_country",
+        "label": "Country of citizenship (if not US)",
+        "type": "text"
+      }
+    ],
+    "description": "If you are not a US citizen or permanent resident, your agent may request a copy of your visa separately. Do not upload documents here."
+  },
+  {
+    "title": "Work and employment",
+    "group": "Employment",
+    "fields": [
+      {
+        "id": "emp_employed",
+        "label": "Employed",
+        "type": "checkbox"
+      },
+      {
+        "id": "emp_unemployed",
+        "label": "Unemployed",
+        "type": "checkbox"
+      },
+      {
+        "id": "emp_retired",
+        "label": "Retired",
+        "type": "checkbox"
+      },
+      {
+        "id": "emp_self_employed",
+        "label": "Self-employed",
+        "type": "checkbox"
+      },
+      {
+        "id": "emp_military",
+        "label": "Military",
+        "type": "checkbox"
+      },
+      {
+        "id": "emp_student",
+        "label": "Student",
+        "type": "checkbox"
+      },
+      {
+        "id": "employer",
+        "label": "Employer name",
+        "type": "text"
+      },
+      {
+        "id": "emp_how_long",
+        "label": "How long with this employer?",
+        "type": "text"
+      },
+      {
+        "id": "industry",
+        "label": "Industry",
+        "type": "text"
+      },
+      {
+        "id": "emp_address",
+        "label": "Employer address",
+        "type": "text"
+      },
+      {
+        "id": "emp_city_state",
+        "label": "Employer city / state",
+        "type": "text"
+      },
+      {
+        "id": "job_title",
+        "label": "Job title",
+        "type": "text"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Income and policy ownership",
+    "group": "Financial information",
+    "fields": [
+      {
+        "id": "annual_income",
+        "label": "Personal annual income (12 months) ($)",
+        "type": "text"
+      },
+      {
+        "id": "household_income",
+        "label": "Household income ($)",
+        "type": "text"
+      },
+      {
+        "id": "net_worth",
+        "label": "Net worth ($)",
+        "type": "text"
+      },
+      {
+        "id": "liquid_net_worth",
+        "label": "Liquid net worth ($)",
+        "type": "text"
+      },
+      {
+        "id": "disc_income",
+        "label": "Discretionary monthly income ($)",
+        "type": "text"
+      },
+      {
+        "id": "is_owner",
+        "label": "Is the proposed insured the owner of this policy?",
+        "type": "yesno"
+      },
+      {
+        "id": "is_payer",
+        "label": "Is the proposed insured the payer of this policy?",
+        "type": "yesno"
+      }
+    ],
+    "description": "If the insured is not the owner or payer, complete the separate owner / payer steps later."
+  },
+  {
+    "title": "Your insurance history · 1",
+    "group": "Policy history",
+    "fields": [
+      {
+        "id": "ins_declined",
+        "label": "Have you ever applied for life, health, or disability insurance that was declined, postponed, rated, or modified in any way?",
+        "type": "yesno"
+      },
+      {
+        "id": "ins_declined_exp_1",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "ins_pending",
+        "label": "Within the past 12 months, have you applied for or do you have any applications pending for life or disability insurance?",
+        "type": "yesno"
+      },
+      {
+        "id": "ins_pending_exp_2",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Your insurance history · 2",
+    "group": "Policy history",
+    "fields": [
+      {
+        "id": "ins_incentive",
+        "label": "Have you ever been offered any cash incentive or other consideration as an inducement to apply for or become an insured under this policy?",
+        "type": "yesno"
+      },
+      {
+        "id": "ins_incentive_exp_3",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "ins_transfer",
+        "label": "Have you been involved in any discussions about the possible sale or transfer of this policy to an unrelated third party (e.g., life settlement company or investor group)?",
+        "type": "yesno"
+      },
+      {
+        "id": "ins_transfer_exp_4",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Existing insurance",
+    "group": "Policy history",
+    "fields": [
+      {
+        "id": "exist_company",
+        "label": "Insurance company",
+        "type": "text"
+      },
+      {
+        "id": "exist_issued",
+        "label": "Month / year issued",
+        "type": "text"
+      },
+      {
+        "id": "exist_amt",
+        "label": "Amount ($)",
+        "type": "text"
+      },
+      {
+        "id": "exist_policy_num",
+        "label": "Policy number",
+        "type": "text"
+      },
+      {
+        "id": "ptype_term",
+        "label": "Term",
+        "type": "checkbox"
+      },
+      {
+        "id": "ptype_iul",
+        "label": "IUL",
+        "type": "checkbox"
+      },
+      {
+        "id": "ptype_whole_life",
+        "label": "Whole life",
+        "type": "checkbox"
+      },
+      {
+        "id": "ptype_other",
+        "label": "Other",
+        "type": "checkbox"
+      },
+      {
+        "id": "ins_replacing",
+        "label": "Are we replacing this existing policy?",
+        "type": "yesno"
+      },
+      {
+        "id": "ins_replacing_exp_5",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Primary beneficiary 1",
+    "group": "Beneficiaries",
+    "fields": [
+      {
+        "id": "pb1_name",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "pb1_rel",
+        "label": "Relationship",
+        "type": "text"
+      },
+      {
+        "id": "pb1_share",
+        "label": "Share (%)",
+        "type": "number"
+      },
+      {
+        "id": "pb1_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "pb1_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      }
+    ],
+    "description": "Primary shares must total 100% if you list beneficiaries in this group. Leave unused beneficiary steps blank."
+  },
+  {
+    "title": "Primary beneficiary 2",
+    "group": "Beneficiaries",
+    "fields": [
+      {
+        "id": "pb2_name",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "pb2_rel",
+        "label": "Relationship",
+        "type": "text"
+      },
+      {
+        "id": "pb2_share",
+        "label": "Share (%)",
+        "type": "number"
+      },
+      {
+        "id": "pb2_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "pb2_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      }
+    ],
+    "description": "Primary shares must total 100% if you list beneficiaries in this group. Leave unused beneficiary steps blank."
+  },
+  {
+    "title": "Primary beneficiary 3",
+    "group": "Beneficiaries",
+    "fields": [
+      {
+        "id": "pb3_name",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "pb3_rel",
+        "label": "Relationship",
+        "type": "text"
+      },
+      {
+        "id": "pb3_share",
+        "label": "Share (%)",
+        "type": "number"
+      },
+      {
+        "id": "pb3_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "pb3_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      }
+    ],
+    "description": "Primary shares must total 100% if you list beneficiaries in this group. Leave unused beneficiary steps blank."
+  },
+  {
+    "title": "Primary beneficiary 4",
+    "group": "Beneficiaries",
+    "fields": [
+      {
+        "id": "pb4_name",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "pb4_rel",
+        "label": "Relationship",
+        "type": "text"
+      },
+      {
+        "id": "pb4_share",
+        "label": "Share (%)",
+        "type": "number"
+      },
+      {
+        "id": "pb4_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "pb4_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      }
+    ],
+    "description": "Primary shares must total 100% if you list beneficiaries in this group. Leave unused beneficiary steps blank."
+  },
+  {
+    "title": "Contingent beneficiary 1",
+    "group": "Beneficiaries",
+    "fields": [
+      {
+        "id": "cb1_name",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "cb1_rel",
+        "label": "Relationship",
+        "type": "text"
+      },
+      {
+        "id": "cb1_share",
+        "label": "Share (%)",
+        "type": "number"
+      },
+      {
+        "id": "cb1_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "cb1_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      }
+    ],
+    "description": "Contingent shares must total 100% if you list beneficiaries in this group. Leave unused beneficiary steps blank."
+  },
+  {
+    "title": "Contingent beneficiary 2",
+    "group": "Beneficiaries",
+    "fields": [
+      {
+        "id": "cb2_name",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "cb2_rel",
+        "label": "Relationship",
+        "type": "text"
+      },
+      {
+        "id": "cb2_share",
+        "label": "Share (%)",
+        "type": "number"
+      },
+      {
+        "id": "cb2_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "cb2_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      }
+    ],
+    "description": "Contingent shares must total 100% if you list beneficiaries in this group. Leave unused beneficiary steps blank."
+  },
+  {
+    "title": "Children’s term rider",
+    "group": "Children’s coverage",
+    "fields": [
+      {
+        "id": "ctr_yn",
+        "label": "Would you like a children’s term rider (CTR)?",
+        "type": "yesno"
+      },
+      {
+        "id": "ctr_coverage",
+        "label": "Amount of children’s coverage ($)",
+        "type": "text"
+      }
+    ],
+    "description": "If yes, provide each child’s details on the following steps."
+  },
+  {
+    "title": "Child 1",
+    "group": "Children’s coverage",
+    "fields": [
+      {
+        "id": "child1_name",
+        "label": "Child’s name",
+        "type": "text"
+      },
+      {
+        "id": "child1_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "child1_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      },
+      {
+        "id": "child1_ht",
+        "label": "Height",
+        "type": "text"
+      },
+      {
+        "id": "child1_wt",
+        "label": "Weight (lbs)",
+        "type": "text"
+      }
+    ],
+    "description": "Leave this step blank if not applicable.",
+    "when": {
+      "field": "ctr_yn",
+      "equals": "Yes"
+    }
+  },
+  {
+    "title": "Child 2",
+    "group": "Children’s coverage",
+    "fields": [
+      {
+        "id": "child2_name",
+        "label": "Child’s name",
+        "type": "text"
+      },
+      {
+        "id": "child2_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "child2_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      },
+      {
+        "id": "child2_ht",
+        "label": "Height",
+        "type": "text"
+      },
+      {
+        "id": "child2_wt",
+        "label": "Weight (lbs)",
+        "type": "text"
+      }
+    ],
+    "description": "Leave this step blank if not applicable.",
+    "when": {
+      "field": "ctr_yn",
+      "equals": "Yes"
+    }
+  },
+  {
+    "title": "Child 3",
+    "group": "Children’s coverage",
+    "fields": [
+      {
+        "id": "child3_name",
+        "label": "Child’s name",
+        "type": "text"
+      },
+      {
+        "id": "child3_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "child3_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      },
+      {
+        "id": "child3_ht",
+        "label": "Height",
+        "type": "text"
+      },
+      {
+        "id": "child3_wt",
+        "label": "Weight (lbs)",
+        "type": "text"
+      }
+    ],
+    "description": "Leave this step blank if not applicable.",
+    "when": {
+      "field": "ctr_yn",
+      "equals": "Yes"
+    }
+  },
+  {
+    "title": "Child 4",
+    "group": "Children’s coverage",
+    "fields": [
+      {
+        "id": "child4_name",
+        "label": "Child’s name",
+        "type": "text"
+      },
+      {
+        "id": "child4_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "child4_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      },
+      {
+        "id": "child4_ht",
+        "label": "Height",
+        "type": "text"
+      },
+      {
+        "id": "child4_wt",
+        "label": "Weight (lbs)",
+        "type": "text"
+      }
+    ],
+    "description": "Leave this step blank if not applicable.",
+    "when": {
+      "field": "ctr_yn",
+      "equals": "Yes"
+    }
+  },
+  {
+    "title": "Your health care",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "has_health_ins",
+        "label": "Does the client have health insurance?",
+        "type": "yesno"
+      },
+      {
+        "id": "doc_name",
+        "label": "Doctor’s name / office",
+        "type": "text"
+      },
+      {
+        "id": "doc_phone",
+        "label": "Doctor’s phone number",
+        "type": "tel"
+      },
+      {
+        "id": "doc_last_visit",
+        "label": "Last visit date",
+        "type": "date"
+      },
+      {
+        "id": "doc_address",
+        "label": "Doctor’s address",
+        "type": "text"
+      },
+      {
+        "id": "doc_city",
+        "label": "City",
+        "type": "text"
+      },
+      {
+        "id": "doc_state",
+        "label": "State",
+        "type": "text"
+      },
+      {
+        "id": "doc_zip",
+        "label": "ZIP code",
+        "type": "text"
+      },
+      {
+        "id": "doc_reason",
+        "label": "Reason for visit",
+        "type": "text"
+      },
+      {
+        "id": "doc_results",
+        "label": "Results / notes",
+        "type": "textarea"
+      }
+    ],
+    "description": "Complete the medical sections carefully. Include the reason for your most recent visit."
+  },
+  {
+    "title": "Appointments and tests · 1",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "pending_appts",
+        "label": "Do you have any pending appointments with any health care provider or medical facility?",
+        "type": "yesno"
+      },
+      {
+        "id": "pending_appts_exp_6",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "specialist_tests",
+        "label": "Within the past 5 years, have you consulted with a specialist or had x-rays, EKGs, mammograms, ultrasounds, biopsy, or other medical tests/procedures (excluding HIV-related)?",
+        "type": "yesno"
+      },
+      {
+        "id": "specialist_tests_exp_7",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Appointments and tests · 2",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "hospitalized",
+        "label": "Within the past 5 years, have you been admitted to a hospital, seen in an Emergency Department, or advised to enter a hospital for observation, operation, or treatment?",
+        "type": "yesno"
+      },
+      {
+        "id": "hospitalized_exp_8",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Medication 1",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "med1_name",
+        "label": "Medication name",
+        "type": "text"
+      },
+      {
+        "id": "med1_reason",
+        "label": "Reason / condition",
+        "type": "text"
+      },
+      {
+        "id": "med1_dx_date",
+        "label": "Date diagnosed",
+        "type": "date"
+      },
+      {
+        "id": "med1_dose",
+        "label": "Daily dosage",
+        "type": "text"
+      }
+    ],
+    "description": "List prescriptions taken in the past 12 months. Include over-the-counter drugs or supplements only if taken for a chronic condition. Leave unused medication steps blank."
+  },
+  {
+    "title": "Medication 2",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "med2_name",
+        "label": "Medication name",
+        "type": "text"
+      },
+      {
+        "id": "med2_reason",
+        "label": "Reason / condition",
+        "type": "text"
+      },
+      {
+        "id": "med2_dx_date",
+        "label": "Date diagnosed",
+        "type": "date"
+      },
+      {
+        "id": "med2_dose",
+        "label": "Daily dosage",
+        "type": "text"
+      }
+    ],
+    "description": "List prescriptions taken in the past 12 months. Include over-the-counter drugs or supplements only if taken for a chronic condition. Leave unused medication steps blank."
+  },
+  {
+    "title": "Medication 3",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "med3_name",
+        "label": "Medication name",
+        "type": "text"
+      },
+      {
+        "id": "med3_reason",
+        "label": "Reason / condition",
+        "type": "text"
+      },
+      {
+        "id": "med3_dx_date",
+        "label": "Date diagnosed",
+        "type": "date"
+      },
+      {
+        "id": "med3_dose",
+        "label": "Daily dosage",
+        "type": "text"
+      }
+    ],
+    "description": "List prescriptions taken in the past 12 months. Include over-the-counter drugs or supplements only if taken for a chronic condition. Leave unused medication steps blank."
+  },
+  {
+    "title": "Medication 4",
+    "group": "Medical information",
+    "fields": [
+      {
+        "id": "med4_name",
+        "label": "Medication name",
+        "type": "text"
+      },
+      {
+        "id": "med4_reason",
+        "label": "Reason / condition",
+        "type": "text"
+      },
+      {
+        "id": "med4_dx_date",
+        "label": "Date diagnosed",
+        "type": "date"
+      },
+      {
+        "id": "med4_dose",
+        "label": "Daily dosage",
+        "type": "text"
+      }
+    ],
+    "description": "List prescriptions taken in the past 12 months. Include over-the-counter drugs or supplements only if taken for a chronic condition. Leave unused medication steps blank."
+  },
+  {
+    "title": "Medical history · 1",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_heart",
+        "label": "Any disorder of the heart or circulatory system — including irregular heartbeat, murmur, rheumatic fever, coronary artery disease, heart attack, chest pain, angina, high blood pressure, high cholesterol, aneurysm, TIA, stroke, or carotid artery disease?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_heart_exp_9",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_lungs",
+        "label": "Any disorder of the lungs or respiratory system — including sleep apnea, shortness of breath, asthma, bronchitis, emphysema, COPD, or tuberculosis?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_lungs_exp_10",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 2",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_digestive",
+        "label": "Any digestive system disorder — including ulcer, hepatitis, cirrhosis, jaundice, or abnormality of the liver, stomach, intestines, pancreas, esophagus, gallbladder, or colon?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_digestive_exp_11",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_brain",
+        "label": "Any disorder of the brain or nervous system — including seizures/epilepsy, tremors, fainting, migraines, memory loss, confusion, paralysis, numbness, or conditions limiting motion?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_brain_exp_12",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 3",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_eent",
+        "label": "Any disorder of the eyes, ears, nose, throat, or sinuses?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_eent_exp_13",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_endocrine",
+        "label": "Any endocrine disorder — including thyroid, pituitary, adrenal, or other gland conditions?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_endocrine_exp_14",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 4",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_diabetes",
+        "label": "Diabetes, high blood sugar, pre-diabetes, impaired fasting glucose, hyperglycemia, or gestational diabetes?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_diabetes_exp_15",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_musculo",
+        "label": "Any disorder of the musculoskeletal system — including spine, hip, knee, shoulder, back, joints, bones, muscles, arthritis, rheumatism, or gout?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_musculo_exp_16",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 5",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_skin",
+        "label": "Any skin condition — including psoriasis, eczema, non-healing wounds, melanoma, or unusual moles/nevi?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_skin_exp_17",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_urinary",
+        "label": "Any disorder of the urinary system — including bladder, kidney, or urinary abnormalities (protein, sugar, or blood in urine)?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_urinary_exp_18",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 6",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_genital",
+        "label": "Any disorder of the genital system — including prostate, testicles, pelvic organs, ovaries, cervix, uterus, or breast?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_genital_exp_19",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_mental",
+        "label": "Mental health — including depression, anxiety, bipolar disorder, schizophrenia, ADD/ADHD, autism, Down Syndrome, Alzheimer’s, dementia, or PTSD?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_mental_exp_20",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 7",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_blood",
+        "label": "Any blood disorder — including anemia or hemophilia (excluding HIV/AIDS)?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_blood_exp_21",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_hiv",
+        "label": "HIV, AIDS, or have you ever tested positive for exposure to HIV or AIDS?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_hiv_exp_22",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 8",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_cancer",
+        "label": "Any cancer, tumor, polyp, lump, nodule, cyst, lymphoma, or lymph node disorder?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_cancer_exp_23",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_neuro",
+        "label": "Neurological disease — including Parkinson’s, muscular dystrophy, Huntington’s, ALS (Lou Gehrig’s), or multiple sclerosis?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_neuro_exp_24",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Medical history · 9",
+    "group": "Past 10 years",
+    "fields": [
+      {
+        "id": "mh_autoimmune",
+        "label": "Autoimmune disorder — including lupus, ataxia, transverse myelitis, myasthenia gravis, or post-polio syndrome?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_autoimmune_exp_25",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      },
+      {
+        "id": "mh_amputation",
+        "label": "Amputation due to disease or other medical condition?",
+        "type": "yesno"
+      },
+      {
+        "id": "mh_amputation_exp_26",
+        "label": "If yes, please explain (condition / date diagnosed / treatment)",
+        "type": "textarea"
+      }
+    ],
+    "description": "Answer yes or no and explain any yes answer. For blood pressure / cholesterol, include recent readings, panels and medication. For diabetes, include A1C, fasting glucose, lab date and medication / insulin dosage. For blood disorders, include CBC results and specialist notes."
+  },
+  {
+    "title": "Devices and daily living · 1",
+    "group": "Daily living",
+    "fields": [
+      {
+        "id": "uses_devices",
+        "label": "Do you currently use or require any mechanical/medical devices such as a wheelchair, walker, multi-prong cane, hospital bed, dialysis machine, respirator, oxygen, motorized cart, or stair lift?",
+        "type": "yesno"
+      },
+      {
+        "id": "uses_devices_exp_27",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "adl_personal",
+        "label": "Do you currently need help, assistance, or supervision for bathing, eating, dressing, toileting, walking, transferring, or maintaining continence?",
+        "type": "yesno"
+      },
+      {
+        "id": "adl_personal_exp_28",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Devices and daily living · 2",
+    "group": "Daily living",
+    "fields": [
+      {
+        "id": "adl_household",
+        "label": "Do you currently need help, assistance, or supervision for taking medication, doing housework, laundry, shopping, or meal preparation?",
+        "type": "yesno"
+      },
+      {
+        "id": "adl_household_exp_29",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Tobacco and nicotine",
+    "group": "Lifestyle",
+    "fields": [
+      {
+        "id": "tobacco_use",
+        "label": "Within the last 5 years, have you used any product containing tobacco or nicotine — including cigarettes, e-cigarettes, vape pens, cigars, pipes, chewing tobacco, snuff, nicotine gum, or nicotine patch?",
+        "type": "yesno"
+      },
+      {
+        "id": "tobacco_use_exp_30",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "tobacco_last_date",
+        "label": "Last date used",
+        "type": "date"
+      },
+      {
+        "id": "tobacco_type",
+        "label": "Type of product",
+        "type": "text"
+      },
+      {
+        "id": "tobacco_amount",
+        "label": "How much / how often",
+        "type": "text"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Substance use",
+    "group": "Lifestyle",
+    "fields": [
+      {
+        "id": "substance_use",
+        "label": "In the past 10 years, have you used marijuana, cocaine, heroin, or any other illicit drug or controlled substance; been advised by a physician to reduce alcohol or drug intake; used drugs not prescribed by a physician; been self-admitted to a drug/alcohol treatment facility; or been a member of a support group such as NA or AA?",
+        "type": "yesno"
+      },
+      {
+        "id": "substance_use_exp_31",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Driving and legal history",
+    "group": "Lifestyle",
+    "fields": [
+      {
+        "id": "driving_violations",
+        "label": "During the last 5 years, have you pled guilty to or been convicted of any moving vehicle violations, DUI, or had a suspended license?",
+        "type": "yesno"
+      },
+      {
+        "id": "driving_violations_exp_32",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "felony_misdemeanor",
+        "label": "Within the past 10 years, have you been convicted of, or are you currently charged with, a felony or misdemeanor, or are you currently on parole or probation?",
+        "type": "yesno"
+      },
+      {
+        "id": "felony_misdemeanor_exp_33",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Financial and disability history",
+    "group": "Lifestyle",
+    "fields": [
+      {
+        "id": "disability_comp",
+        "label": "Within the past 5 years, have you worked less than full time, or received or applied for disability or worker’s compensation?",
+        "type": "yesno"
+      },
+      {
+        "id": "disability_comp_exp_34",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "bankruptcy",
+        "label": "Have you been or are you currently involved in any bankruptcy proceedings that have not been discharged?",
+        "type": "yesno"
+      },
+      {
+        "id": "bankruptcy_exp_35",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Travel and activities · 1",
+    "group": "Lifestyle",
+    "fields": [
+      {
+        "id": "intl_travel",
+        "label": "During the next 2 years, do you intend to live or travel outside of the United States for more than 2 weeks in a year?",
+        "type": "yesno"
+      },
+      {
+        "id": "intl_travel_exp_36",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "aviation",
+        "label": "Do you participate in any aviation activity other than as a fare-paying passenger?",
+        "type": "yesno"
+      },
+      {
+        "id": "aviation_exp_37",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Travel and activities · 2",
+    "group": "Lifestyle",
+    "fields": [
+      {
+        "id": "hazardous_activities",
+        "label": "Do you participate in any type of racing, scuba diving, aerial sports, mountain climbing, BASE jumping, bungee jumping, or cave exploration?",
+        "type": "yesno"
+      },
+      {
+        "id": "hazardous_activities_exp_38",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": ""
+  },
+  {
+    "title": "Your father",
+    "group": "Family history",
+    "fields": [
+      {
+        "id": "father_living",
+        "label": "Is your father still living?",
+        "type": "yesno"
+      },
+      {
+        "id": "father_age",
+        "label": "Father’s current age (or age at death)",
+        "type": "text"
+      },
+      {
+        "id": "father_cod",
+        "label": "Cause of death (if applicable)",
+        "type": "text"
+      },
+      {
+        "id": "father_hx",
+        "label": "Has your father been diagnosed or treated for cancer, heart disease, Huntington’s disease, ALS, or polycystic kidney disease?",
+        "type": "yesno"
+      },
+      {
+        "id": "father_hx_exp_39",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": "Biological parents and siblings only."
+  },
+  {
+    "title": "Your mother",
+    "group": "Family history",
+    "fields": [
+      {
+        "id": "mother_living",
+        "label": "Is your mother still living?",
+        "type": "yesno"
+      },
+      {
+        "id": "mother_age",
+        "label": "Mother’s current age (or age at death)",
+        "type": "text"
+      },
+      {
+        "id": "mother_cod",
+        "label": "Cause of death (if applicable)",
+        "type": "text"
+      },
+      {
+        "id": "mother_hx",
+        "label": "Has your mother been diagnosed or treated for cancer, heart disease, Huntington’s disease, ALS, or polycystic kidney disease?",
+        "type": "yesno"
+      },
+      {
+        "id": "mother_hx_exp_40",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      }
+    ],
+    "description": "Biological parents and siblings only."
+  },
+  {
+    "title": "Your siblings",
+    "group": "Family history",
+    "fields": [
+      {
+        "id": "sib_count",
+        "label": "Number of siblings",
+        "type": "number"
+      },
+      {
+        "id": "sib_deceased",
+        "label": "Number of deceased siblings",
+        "type": "number"
+      },
+      {
+        "id": "sibling_hx",
+        "label": "Has any biological sibling been diagnosed or treated for cancer, heart disease, Huntington’s disease, ALS, or polycystic kidney disease?",
+        "type": "yesno"
+      },
+      {
+        "id": "sibling_hx_exp_41",
+        "label": "If yes, please explain",
+        "type": "textarea"
+      },
+      {
+        "id": "sib_death_detail",
+        "label": "If any sibling is deceased: age at death and reason",
+        "type": "textarea"
+      }
+    ],
+    "description": "Biological siblings only."
+  },
+  {
+    "title": "Other owner or payer",
+    "group": "Owner / payer",
+    "fields": [
+      {
+        "id": "op_name",
+        "label": "Full legal name",
+        "type": "text"
+      },
+      {
+        "id": "op_sex",
+        "label": "Sex (M/F)",
+        "type": "text"
+      },
+      {
+        "id": "op_dob",
+        "label": "Date of birth",
+        "type": "date"
+      },
+      {
+        "id": "op_age",
+        "label": "Age",
+        "type": "number"
+      },
+      {
+        "id": "op_ssn",
+        "label": "Social Security number",
+        "type": "private"
+      },
+      {
+        "id": "op_phone",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "op_email",
+        "label": "Email address",
+        "type": "email"
+      },
+      {
+        "id": "op_address",
+        "label": "Home address",
+        "type": "text"
+      },
+      {
+        "id": "op_city",
+        "label": "City",
+        "type": "text"
+      },
+      {
+        "id": "op_state",
+        "label": "State",
+        "type": "text"
+      },
+      {
+        "id": "op_zip",
+        "label": "ZIP code",
+        "type": "text"
+      }
+    ],
+    "description": "Complete when the insured is not the owner or payer.",
+    "when": {
+      "ownerPayer": true
+    }
+  },
+  {
+    "title": "Owner / payer employment",
+    "group": "Owner / payer",
+    "fields": [
+      {
+        "id": "op_emp_employed",
+        "label": "Employed",
+        "type": "checkbox"
+      },
+      {
+        "id": "op_emp_unemployed",
+        "label": "Unemployed",
+        "type": "checkbox"
+      },
+      {
+        "id": "op_emp_retired",
+        "label": "Retired",
+        "type": "checkbox"
+      },
+      {
+        "id": "op_emp_self_employed",
+        "label": "Self-employed",
+        "type": "checkbox"
+      },
+      {
+        "id": "op_emp_military",
+        "label": "Military",
+        "type": "checkbox"
+      },
+      {
+        "id": "op_emp_student",
+        "label": "Student",
+        "type": "checkbox"
+      },
+      {
+        "id": "op_employer",
+        "label": "Employer",
+        "type": "text"
+      },
+      {
+        "id": "op_job_title",
+        "label": "Job title",
+        "type": "text"
+      },
+      {
+        "id": "op_how_long",
+        "label": "How long with this employer?",
+        "type": "text"
+      },
+      {
+        "id": "op_income",
+        "label": "Personal annual income ($)",
+        "type": "text"
+      },
+      {
+        "id": "op_hh_income",
+        "label": "Household income ($)",
+        "type": "text"
+      },
+      {
+        "id": "op_net_worth",
+        "label": "Net worth ($)",
+        "type": "text"
+      },
+      {
+        "id": "op_liquid_nw",
+        "label": "Liquid net worth ($)",
+        "type": "text"
+      },
+      {
+        "id": "op_relationship",
+        "label": "Relationship to insured",
+        "type": "text"
+      }
+    ],
+    "description": "Complete when the insured is not the owner or payer.",
+    "when": {
+      "ownerPayer": true
+    }
+  },
+  {
+    "title": "Declaration and signature",
+    "group": "Declaration",
+    "fields": [
+      {
+        "id": "client_signature",
+        "label": "Client signature (type full name)",
+        "type": "text"
+      },
+      {
+        "id": "sig_date",
+        "label": "Signature date",
+        "type": "date"
+      }
+    ],
+    "description": "Original declaration: “I hereby give consent to my agent to E-Sign the application on my behalf. I also agree that all the information stated above is truthful and to the best of my knowledge. I understand that any misrepresentation may result in denial of claims or cancellation of coverage.” Typing a name here adds it to this intake PDF only; no carrier application is submitted or signed for you."
+  },
+  {
+    "title": "Emergency contact 1",
+    "group": "Emergency contacts",
+    "fields": [
+      {
+        "id": "EmergencyContact1_FullName",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "EmergencyContact1_PhoneNumber",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "EmergencyContact1_Relationship",
+        "label": "Relationship to insured",
+        "type": "text"
+      }
+    ],
+    "description": "Leave unused contacts blank."
+  },
+  {
+    "title": "Emergency contact 2",
+    "group": "Emergency contacts",
+    "fields": [
+      {
+        "id": "EmergencyContact2_FullName",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "EmergencyContact2_PhoneNumber",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "EmergencyContact2_Relationship",
+        "label": "Relationship to insured",
+        "type": "text"
+      }
+    ],
+    "description": "Leave unused contacts blank."
+  },
+  {
+    "title": "Emergency contact 3",
+    "group": "Emergency contacts",
+    "fields": [
+      {
+        "id": "EmergencyContact3_FullName",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "EmergencyContact3_PhoneNumber",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "EmergencyContact3_Relationship",
+        "label": "Relationship to insured",
+        "type": "text"
+      }
+    ],
+    "description": "Leave unused contacts blank."
+  },
+  {
+    "title": "Emergency contact 4",
+    "group": "Emergency contacts",
+    "fields": [
+      {
+        "id": "EmergencyContact4_FullName",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "EmergencyContact4_PhoneNumber",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "EmergencyContact4_Relationship",
+        "label": "Relationship to insured",
+        "type": "text"
+      }
+    ],
+    "description": "Leave unused contacts blank."
+  },
+  {
+    "title": "Emergency contact 5",
+    "group": "Emergency contacts",
+    "fields": [
+      {
+        "id": "EmergencyContact5_FullName",
+        "label": "Full name",
+        "type": "text"
+      },
+      {
+        "id": "EmergencyContact5_PhoneNumber",
+        "label": "Phone number",
+        "type": "tel"
+      },
+      {
+        "id": "EmergencyContact5_Relationship",
+        "label": "Relationship to insured",
+        "type": "text"
+      }
+    ],
+    "description": "Leave unused contacts blank."
+  }
+]

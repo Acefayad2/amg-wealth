@@ -78,13 +78,23 @@ const phone = value => {
 const phoneHash = (secret, value) => createHmac('sha256', secret).update(`captains-phone:v1:${value}`).digest('hex');
 const guestKey = id => `guests/${createHash('sha256').update(id).digest('hex')}`;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const CURRENT_FORM_EVENT_DATE = '2026-12-05';
 const registrationDay = value => {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return 'unknown';
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 };
-const dayLabel = value => value === 'unknown' ? 'Date unavailable' : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'full' }).format(new Date(`${value}T12:00:00Z`));
+const eventDate = value => {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const date = new Date(value.trim());
+  if (!Number.isFinite(date.getTime())) return null;
+  const day = date.toISOString().slice(0, 10);
+  return /^20\d\d-\d\d-\d\d$/.test(day) ? day : null;
+};
+const eventDay = record => eventDate(record?.booking?.date) || eventDate(record?.eventDate)
+  || (registrationDay(record?.addedAt) <= CURRENT_FORM_EVENT_DATE ? CURRENT_FORM_EVENT_DATE : 'unknown');
+const dayLabel = value => value === 'unknown' ? 'Event date pending' : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'full' }).format(new Date(`${value}T12:00:00Z`));
 const captainsLink = (date, baseshop) => `/captains?${new URLSearchParams({ date, ...(baseshop ? { baseshop } : {}) })}`;
 const responseStatus = guest => {
   if (guest.response?.choice === '1') return { label: 'Confirmed', className: 'confirmed' };
@@ -114,7 +124,7 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
       for (let start = 0; start < blobs.length; start += 50) {
         const records = await Promise.all(blobs.slice(start, start + 50).map(blob => getStore().get(blob.key, { type: 'json' })));
         for (const record of records) {
-          guests.push({ name: record?.name, team: team(record?.team), day: registrationDay(record?.addedAt), booking: record?.booking, response: record?.response });
+          guests.push({ name: record?.name, team: team(record?.team), day: eventDay(record), booking: record?.booking, response: record?.response });
         }
       }
       const selectedDay = new URL(req.url).searchParams.get('date');
@@ -125,17 +135,17 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         for (const guest of guests) counts.set(guest.day, (counts.get(guest.day) || 0) + 1);
         const dates = [...counts].sort((a, b) => a[0] === 'unknown' ? 1 : b[0] === 'unknown' ? -1 : b[0].localeCompare(a[0]));
         const tiles = dates.length ? dates.map(([day, count]) => `<li><a href="${captainsLink(day)}"><span>${escapeHtml(dayLabel(day))}</span><small>${count} ${count === 1 ? 'guest' : 'guests'} →</small></a></li>`).join('') : '<li>No guests recorded yet.</li>';
-        return response(`${header}<div class="number" aria-label="${total} guests">${total}</div><p>Guests registered through the Captains form. Select a registration date to see its baseshops.</p><h2>Registration dates</h2><ul class="tiles">${tiles}</ul>`);
+        return response(`${header}<div class="number" aria-label="${total} guests">${total}</div><p>Guests registered through the Captains form. Select a workshop or appointment date to see its baseshops.</p><h2>Event dates</h2><ul class="tiles">${tiles}</ul>`);
       }
       const datedGuests = guests.filter(guest => guest.day === selectedDay);
-      if (!datedGuests.length) return response(`${header}<a class="crumb" href="/captains">← All dates</a><p>No guests were registered on this date.</p>`, 404);
+      if (!datedGuests.length) return response(`${header}<a class="crumb" href="/captains">← All dates</a><p>No guests are assigned to this event date.</p>`, 404);
       const dateHeading = escapeHtml(dayLabel(selectedDay));
       if (!selectedTeam) {
         const counts = new Map();
         for (const guest of datedGuests) counts.set(guest.team, (counts.get(guest.team) || 0) + 1);
         const teams = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
         const tiles = teams.map(([name, count]) => `<li><a href="${captainsLink(selectedDay, name)}"><span>${escapeHtml(name)}</span><small>${count} ${count === 1 ? 'guest' : 'guests'} →</small></a></li>`).join('');
-        return response(`${header}<a class="crumb" href="/captains">← All dates</a><h2>${dateHeading}</h2><p>${datedGuests.length} guests registered. Select a baseshop to see their responses.</p><ul class="tiles">${tiles}</ul>`);
+        return response(`${header}<a class="crumb" href="/captains">← All dates</a><h2>${dateHeading}</h2><p>${datedGuests.length} guests assigned to this date. Select a baseshop to see their responses.</p><ul class="tiles">${tiles}</ul>`);
       }
       const teamGuests = datedGuests.filter(guest => guest.team === selectedTeam);
       if (!teamGuests.length) return response(`${header}<a class="crumb" href="${captainsLink(selectedDay)}">← ${dateHeading}</a><p>No guests were registered for this baseshop.</p>`, 404);
@@ -168,7 +178,9 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     try {
       const guestName = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);
       const number = phone(data.phone);
-      const result = await getStore().setJSON(key, { team: team(data.amg_mds), addedAt: new Date(now()).toISOString(), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      const selectedEventDate = eventDate(data.event_date);
+      if (data.event_date && !selectedEventDate) return json({ error: 'Invalid event date' }, 400);
+      const result = await getStore().setJSON(key, { team: team(data.amg_mds), addedAt: new Date(now()).toISOString(), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
       return Response.json({ status: result.modified ? 'added' : 'already_counted' }, { headers: { 'cache-control': 'no-store' } });
     } catch {
       return Response.json({ error: 'Guest could not be counted' }, { status: 503 });

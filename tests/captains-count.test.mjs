@@ -37,7 +37,7 @@ test('private report hides the count until a valid passcode creates a signed ses
   const cookie = good.headers.get('set-cookie');
   assert.match(cookie, /HttpOnly; Secure; SameSite=Strict/);
   const authorized = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
-  assert.match(await authorized.text(), /Registration dates/);
+  assert.match(await authorized.text(), /Event dates/);
   const tampered = cookie.replace(/v1\.\d+\./, 'v1.9999999999999.');
   assert.match(await (await report(new Request(`${origin}/captains`, { headers: { cookie: tampered } }))).text(), /Enter the team passcode/);
   assert.match(await (await report(new Request(`${origin}/captains`, { headers: { cookie: sessionCookie('server-session-secret', now - 13 * 60 * 60 * 1000) } }))).text(), /Enter the team passcode/);
@@ -61,8 +61,8 @@ test('authenticated HighLevel form submissions count unique guests only', async 
   const page = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
   const html = await page.text();
   assert.match(html, /aria-label="2 guests"/);
-  assert.match(html, /date=2026-12-04/);
-  const dated = await report(new Request(`${origin}/captains?date=2026-12-04`, { headers: { cookie } }));
+  assert.match(html, /date=2026-12-05/);
+  const dated = await report(new Request(`${origin}/captains?date=2026-12-05`, { headers: { cookie } }));
   const baseshops = await dated.text();
   assert.match(baseshops, /baseshop=AMG/);
   assert.match(baseshops, /baseshop=CFC/);

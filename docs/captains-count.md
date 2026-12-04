@@ -35,14 +35,19 @@ for reply matching; it does not store or display raw phone numbers.
    | `first_name` | HighLevel contact first name |
    | `last_name` | HighLevel contact last name |
    | `phone` | HighLevel contact phone, used only for a keyed reply-matching digest |
+   | `event_date` | Workshop date (`YYYY-MM-DD`) when the form supports choosing an event |
 
 5. Test with an isolated fictional contact. The webhook should return
    `{"status":"added"}` on the first submission and
    `{"status":"already_counted"}` on a repeat. Verify the private report
    total changes once and the team breakdown matches the form choice.
 
-The private page groups guests by the date their Captains form submission reached
-the website (Eastern time), then by the form's `AMG MDs` baseshop choice. Each
+The private page groups guests by workshop/appointment date, then by the form's
+`AMG MDs` baseshop choice. The booked appointment date takes priority over an
+explicit form `event_date`. The current form invitation is fixed to December 5,
+2026, so count-only submissions received by that date appear under December 5;
+submissions without an event date after that day appear under "Event date pending"
+until a booking or form date is supplied. Each
 baseshop opens a guest list. Status badges show green for reply 1 (confirmed),
 red for reply 2 (rescheduled), yellow for no reply, and gray for reply 3
 (not attending). Booking date/time appears on each guest row when available.

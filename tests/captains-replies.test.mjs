@@ -36,16 +36,50 @@ test('HighLevel booking and signed Quo replies update only the matching private 
   assert.deepEqual(await (await booking(request('/api/captains-booking-status', bookingEvent, 'x-amg-booking-status-secret', 'booking-secret'))).json(), { status: 'recorded' });
   assert.equal((await reply(quoRequest('2', '+12025550102'))).status, 200);
   assert.deepEqual(await (await reply(quoRequest('1', '+12025550101'))).json(), { status: 'recorded' });
+  const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore, now: () => now });
+  const view = async path => (await report(new Request(`https://anointedmoneygroup.com${path}`, { headers: { cookie: sessionCookie('session-secret', now) } }))).text();
+  const dates = await view('/captains');
+  assert.match(dates, /Event dates/);
+  assert.match(dates, /date=2026-12-05/);
+  assert.doesNotMatch(dates, /&lt;Fictional&gt; Guest/);
+  const baseshops = await view('/captains?date=2026-12-05');
+  assert.match(baseshops, /baseshop=AMG/);
+  assert.doesNotMatch(baseshops, /&lt;Fictional&gt; Guest/);
+  const confirmed = await view('/captains?date=2026-12-05&baseshop=AMG');
+  assert.match(confirmed, /status-confirmed[^>]*>Confirmed/);
+  assert.match(confirmed, /&lt;Fictional&gt; Guest/);
   assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'recorded' });
+  const rescheduled = await view('/captains?date=2026-12-05&baseshop=AMG');
+  assert.match(rescheduled, /status-reschedule[^>]*>Rescheduled/);
   assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'already_recorded' });
   assert.deepEqual(await (await reply(quoRequest('3', '+12025550101', 'EV-3', new Date(now + 3000).toISOString()))).json(), { status: 'recorded' });
-  const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore, now: () => now });
-  const page = await report(new Request('https://anointedmoneygroup.com/captains', { headers: { cookie: sessionCookie('session-secret', now) } }));
-  const html = await page.text();
+  const html = await view('/captains?date=2026-12-05&baseshop=AMG');
   assert.match(html, /Not attending/);
   assert.match(html, /&lt;Fictional&gt; Guest/);
   assert.doesNotMatch(html, /202-555-0101/);
   assert.doesNotMatch(html, /<Fictional>/);
+});
+
+test('event dates and baseshops keep guests separate and show no response in yellow', async () => {
+  const second = { form_id: FORM_ID, location_id: LOCATION_ID, id: 'FictionalGuest456', amg_mds: 'CFC', first_name: 'Second', last_name: 'Guest', phone: '202-555-0102', event_date: '2026-12-12' };
+  const nextDay = createIntakeHandler({ webhookSecret: 'form-secret', sessionSecret: 'session-secret', getStore, now: () => now + 24 * 60 * 60 * 1000 });
+  assert.equal((await nextDay(request('/api/captains-intake', second, 'x-amg-captains-secret', 'form-secret'))).status, 200);
+  const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore, now: () => now });
+  const view = async path => (await report(new Request(`https://anointedmoneygroup.com${path}`, { headers: { cookie: sessionCookie('session-secret', now) } }))).text();
+  const dates = await view('/captains');
+  assert.match(dates, /date=2026-12-12/);
+  const baseshops = await view('/captains?date=2026-12-12');
+  assert.match(baseshops, /baseshop=CFC/);
+  assert.doesNotMatch(baseshops, /baseshop=AMG/);
+  const guests = await view('/captains?date=2026-12-12&baseshop=CFC');
+  assert.match(guests, /Second Guest/);
+  assert.match(guests, /status-pending[^>]*>No response/);
+  assert.doesNotMatch(guests, /&lt;Fictional&gt; Guest/);
+  assert.doesNotMatch(guests, /202-555-0101/);
+  const moved = { location_id: LOCATION_ID, contact_id: second.id, phone: second.phone, date: 'Dec 19, 2026', time: '10:00 AM', quo_message_id: 'AC-outbound-2' };
+  assert.deepEqual(await (await booking(request('/api/captains-booking-status', moved, 'x-amg-booking-status-secret', 'booking-secret'))).json(), { status: 'recorded' });
+  assert.match(await view('/captains'), /date=2026-12-19/);
+  assert.equal((await report(new Request('https://anointedmoneygroup.com/captains?date=2026-12-12', { headers: { cookie: sessionCookie('session-secret', now) } }))).status, 404);
 });
 
 test('rejects forged, stale, and unrelated Quo events', async () => {

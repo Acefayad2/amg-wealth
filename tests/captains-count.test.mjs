@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createIntakeHandler, createReportHandler, FORM_ID, LOCATION_ID, sessionCookie } from '../netlify/functions/_shared/captains-count.mjs';
+
+const origin = 'https://anointedmoneygroup.com';
+const now = Date.parse('2026-12-04T15:00:00Z');
+const data = new Map();
+const store = {
+  async setJSON(key, value, options) {
+    assert.equal(options.onlyIfNew, true);
+    if (data.has(key)) return { modified: false };
+    data.set(key, value);
+    return { modified: true };
+  },
+  async get(key) { return data.get(key) || null; },
+  async list() { return { blobs: [...data.keys()].map(key => ({ key })) }; },
+};
+const getStore = () => store;
+const report = createReportHandler({ passcode: 'test-passcode', sessionSecret: 'server-session-secret', getStore, now: () => now });
+const intake = createIntakeHandler({ webhookSecret: 'test-webhook-secret', getStore, now: () => now });
+const guest = id => ({ form_id: FORM_ID, location_id: LOCATION_ID, id });
+const submit = (body, secret = 'test-webhook-secret') => intake(new Request(`${origin}/api/captains-intake`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-amg-captains-secret': secret }, body: JSON.stringify(body) }));
+
+test('private report hides the count until a valid passcode creates a signed session', async () => {
+  const anonymous = await report(new Request(`${origin}/captains`));
+  assert.equal(anonymous.status, 200);
+  assert.match(await anonymous.text(), /Enter the team passcode/);
+  assert.equal(anonymous.headers.get('cache-control'), 'private, no-store');
+  assert.equal(anonymous.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
+
+  const bad = await report(new Request(`${origin}/captains`, { method: 'POST', body: new URLSearchParams({ passcode: 'wrong' }) }));
+  assert.equal(bad.status, 401);
+  assert.equal(bad.headers.get('set-cookie'), null);
+
+  const good = await report(new Request(`${origin}/captains`, { method: 'POST', body: new URLSearchParams({ passcode: 'test-passcode' }) }));
+  assert.equal(good.status, 303);
+  const cookie = good.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly; Secure; SameSite=Strict/);
+  const authorized = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
+  assert.match(await authorized.text(), /Unique guests/);
+  const tampered = cookie.replace(/v1\.\d+\./, 'v1.9999999999999.');
+  assert.match(await (await report(new Request(`${origin}/captains`, { headers: { cookie: tampered } }))).text(), /Enter the team passcode/);
+  assert.match(await (await report(new Request(`${origin}/captains`, { headers: { cookie: sessionCookie('server-session-secret', now - 13 * 60 * 60 * 1000) } }))).text(), /Enter the team passcode/);
+});
+
+test('authenticated HighLevel form submissions count unique guests only', async () => {
+  assert.equal((await submit(guest('GuestABC123'), 'wrong')).status, 401);
+  assert.equal(data.size, 0);
+  assert.equal((await submit({ ...guest('GuestABC123'), form_id: 'other-form' })).status, 400);
+  assert.equal((await submit({ ...guest('GuestABC123'), location_id: 'other-location' })).status, 400);
+  assert.equal((await submit({ ...guest('GuestABC123'), id: '../../guest' })).status, 400);
+  assert.equal(data.size, 0);
+
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), amg_mds: 'AMG' })).json(), { status: 'added' });
+  assert.deepEqual(await (await submit(guest('GuestABC123'))).json(), { status: 'already_counted' });
+  assert.deepEqual(await (await submit({ ...guest('GuestDEF456'), amg_mds: 'CFC' })).json(), { status: 'added' });
+  assert.equal(data.size, 2);
+  assert([...data.keys()].every(key => /^guests\/[a-f0-9]{64}$/.test(key)));
+
+  const cookie = sessionCookie('server-session-secret', now);
+  const page = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
+  const html = await page.text();
+  assert.match(html, /aria-label="2 guests"/);
+  assert.match(html, /<span>AMG<\/span><strong>1<\/strong>/);
+  assert.match(html, /<span>CFC<\/span><strong>1<\/strong>/);
+});
+
+test('intake stays closed outside production and fails closed when storage is unavailable', async () => {
+  const preview = createIntakeHandler({ webhookSecret: 'test-webhook-secret', getStore, production: false });
+  assert.equal((await preview(new Request(`${origin}/api/captains-intake`, { method: 'POST' }))).status, 503);
+  const broken = createIntakeHandler({ webhookSecret: 'test-webhook-secret', getStore: () => ({ setJSON: async () => { throw Error('storage down'); } }) });
+  assert.equal((await broken(new Request(`${origin}/api/captains-intake`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-amg-captains-secret': 'test-webhook-secret' }, body: JSON.stringify(guest('GuestGHI789')) }))).status, 503);
+});

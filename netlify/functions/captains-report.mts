@@ -1,12 +1,14 @@
-import { getStore } from '@netlify/blobs';
-import type { Config } from '@netlify/functions';
+import { getDeployStore, getStore } from '@netlify/blobs';
+import type { Config, Context } from '@netlify/functions';
 import { createReportHandler, STORE_NAME } from './_shared/captains-count.mjs';
 
-export default async function captainsReport(req: Request) {
+export default async function captainsReport(req: Request, context: Context) {
   return createReportHandler({
     passcode: Netlify.env.get('AMG_CAPTAINS_REPORT_PASSCODE'),
     sessionSecret: Netlify.env.get('AMG_SESSION_SECRET'),
-    getStore: () => getStore({ name: STORE_NAME, consistency: 'strong' }),
+    getStore: () => context.deploy.context === 'production'
+      ? getStore({ name: STORE_NAME, consistency: 'strong' })
+      : getDeployStore(STORE_NAME),
   })(req);
 }
 

@@ -38,10 +38,11 @@ test('HighLevel booking and signed Quo replies update only the matching private 
   assert.deepEqual(await (await reply(quoRequest('1', '+12025550101'))).json(), { status: 'recorded' });
   assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'recorded' });
   assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'already_recorded' });
+  assert.deepEqual(await (await reply(quoRequest('3', '+12025550101', 'EV-3', new Date(now + 3000).toISOString()))).json(), { status: 'recorded' });
   const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore, now: () => now });
   const page = await report(new Request('https://anointedmoneygroup.com/captains', { headers: { cookie: sessionCookie('session-secret', now) } }));
   const html = await page.text();
-  assert.match(html, /Needs reschedule/);
+  assert.match(html, /Not attending/);
   assert.match(html, /&lt;Fictional&gt; Guest/);
   assert.doesNotMatch(html, /202-555-0101/);
   assert.doesNotMatch(html, /<Fictional>/);
@@ -54,5 +55,5 @@ test('rejects forged, stale, and unrelated Quo events', async () => {
   const old = quoRequest('3', '+12025550101');
   old.headers.set('webhook-timestamp', String(Math.floor(now / 1000) - 301));
   assert.equal((await reply(old)).status, 401);
-  assert.deepEqual(await (await reply(quoRequest('Maybe', '+12025550101', 'EV-3'))).json(), { status: 'ignored' });
+  assert.deepEqual(await (await reply(quoRequest('Maybe', '+12025550101', 'EV-4'))).json(), { status: 'ignored' });
 });

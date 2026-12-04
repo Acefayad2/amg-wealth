@@ -8,8 +8,9 @@ excluded from indexing and uses no shared static data file.
 The count starts when the form connection is activated. It counts unique
 HighLevel contact IDs, so submitting the same guest again does not increase
 the total. The form choice in `AMG MDs` is shown as a team breakdown. An absent
-or unrecognized choice is grouped under `UNASSIGNED`. No guest names or phone
-numbers are copied into this count store; HighLevel retains the form details.
+or unrecognized choice is grouped under `UNASSIGNED`. The private count store
+keeps guest names when supplied by HighLevel and a keyed digest of phone numbers
+for reply matching; it does not store or display raw phone numbers.
 
 ## Production setup
 
@@ -31,18 +32,28 @@ numbers are copied into this count store; HighLevel retains the form details.
    | `location_id` | `AtelQSh1fxukFliTx7sh` |
    | `id` | HighLevel Contact ID |
    | `amg_mds` | Contact custom field `AMG MDs` |
+   | `first_name` | HighLevel contact first name |
+   | `last_name` | HighLevel contact last name |
+   | `phone` | HighLevel contact phone, used only for a keyed reply-matching digest |
 
 5. Test with an isolated fictional contact. The webhook should return
    `{"status":"added"}` on the first submission and
    `{"status":"already_counted"}` on a repeat. Verify the private report
    total changes once and the team breakdown matches the form choice.
 
-The private page also shows each guest's name, booking date/time, and latest
-reply to the booking text. The form webhook must additionally map
+The private page groups guests by the date their Captains form submission reached
+the website (Eastern time), then by the form's `AMG MDs` baseshop choice. Each
+baseshop opens a guest list. Status badges show green for reply 1 (confirmed),
+red for reply 2 (rescheduled), yellow for no reply, and gray for reply 3
+(not attending). Booking date/time appears on each guest row when available.
+
+The form webhook must additionally map
 `first_name`, `last_name`, and `phone` from the HighLevel contact. The server
 stores a keyed phone digest for matching replies; it never displays a phone
-number. Existing count-only guests will appear as "Guest name pending" until
-a later booking event supplies their first name.
+number. Existing count-only guests appear as "Guest name pending" until a later
+booking event supplies their first name; the current production form action only
+sends ID and baseshop, so this mapping is required for future registrations to
+show names immediately. The date navigation and existing counts work without it.
 
 The confirmed-booking HighLevel workflow remains the trigger for the exact
 approved workshop message, delivered by the AMG Quo number through the AMG app

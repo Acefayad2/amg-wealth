@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { createIntakeHandler, createBookingStatusHandler, createQuoReplyHandler, createReportHandler, FORM_ID, LOCATION_ID, sessionCookie } from '../netlify/functions/_shared/captains-count.mjs';
+
+const now = Date.parse('2026-12-04T15:00:00Z');
+const data = new Map();
+const store = {
+  async setJSON(key, value, options) {
+    if (options?.onlyIfNew && data.has(key)) return { modified: false };
+    data.set(key, value);
+    return { modified: true };
+  },
+  async get(key) { return data.get(key) ?? null; },
+  async list({ prefix }) { return { blobs: [...data.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }; },
+};
+const getStore = () => store;
+const request = (path, body, secretHeader, secret) => new Request(`https://anointedmoneygroup.com${path}`, { method: 'POST', headers: { 'content-type': 'application/json', [secretHeader]: secret }, body: JSON.stringify(body) });
+const intake = createIntakeHandler({ webhookSecret: 'form-secret', sessionSecret: 'session-secret', getStore, now: () => now });
+const booking = createBookingStatusHandler({ webhookSecret: 'booking-secret', sessionSecret: 'session-secret', getStore, now: () => now });
+const reply = createQuoReplyHandler({ webhookKey: `whsec_${Buffer.from('fictional-signing-key').toString('base64')}`, sessionSecret: 'session-secret', getStore, now: () => now });
+
+function quoRequest(text, from, id = 'EV-1', receivedAt = new Date(now + 1000).toISOString()) {
+  const body = JSON.stringify({ id, type: 'message.received', data: { resource: { id: 'AC-1', direction: 'incoming', text, createdAt: receivedAt }, context: { senderIdentifier: from, recipientIdentifiers: ['+13017602910'] } } });
+  const stamp = String(Math.floor(now / 1000));
+  const signature = createHmac('sha256', Buffer.from('fictional-signing-key')).update(`${id}.${stamp}.${body}`).digest('base64');
+  return new Request('https://anointedmoneygroup.com/api/captains-quo-reply', { method: 'POST', headers: { 'webhook-id': id, 'webhook-timestamp': stamp, 'webhook-signature': `v1,${signature}` }, body });
+}
+
+test('HighLevel booking and signed Quo replies update only the matching private guest', async () => {
+  const guest = { form_id: FORM_ID, location_id: LOCATION_ID, id: 'FictionalGuest123', amg_mds: 'AMG', first_name: '<Fictional>', last_name: 'Guest', phone: '202-555-0101' };
+  assert.equal((await intake(request('/api/captains-intake', guest, 'x-amg-captains-secret', 'form-secret'))).status, 200);
+  assert.deepEqual(await (await reply(quoRequest('1', '+12025550101'))).json(), { status: 'no_booking_match' });
+  const bookingEvent = { location_id: LOCATION_ID, contact_id: guest.id, phone: guest.phone, first_name: guest.first_name, date: 'Dec 5, 2026', time: '10:00 AM', quo_message_id: 'AC-outbound-1' };
+  assert.equal((await booking(request('/api/captains-booking-status', bookingEvent, 'x-amg-booking-status-secret', 'wrong'))).status, 401);
+  assert.deepEqual(await (await booking(request('/api/captains-booking-status', bookingEvent, 'x-amg-booking-status-secret', 'booking-secret'))).json(), { status: 'recorded' });
+  assert.equal((await reply(quoRequest('2', '+12025550102'))).status, 200);
+  assert.deepEqual(await (await reply(quoRequest('1', '+12025550101'))).json(), { status: 'recorded' });
+  assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'recorded' });
+  assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'already_recorded' });
+  const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore, now: () => now });
+  const page = await report(new Request('https://anointedmoneygroup.com/captains', { headers: { cookie: sessionCookie('session-secret', now) } }));
+  const html = await page.text();
+  assert.match(html, /Needs reschedule/);
+  assert.match(html, /&lt;Fictional&gt; Guest/);
+  assert.doesNotMatch(html, /202-555-0101/);
+  assert.doesNotMatch(html, /<Fictional>/);
+});
+
+test('rejects forged, stale, and unrelated Quo events', async () => {
+  const unsigned = quoRequest('3', '+12025550101');
+  unsigned.headers.set('webhook-signature', 'v1,forged');
+  assert.equal((await reply(unsigned)).status, 401);
+  const old = quoRequest('3', '+12025550101');
+  old.headers.set('webhook-timestamp', String(Math.floor(now / 1000) - 301));
+  assert.equal((await reply(old)).status, 401);
+  assert.deepEqual(await (await reply(quoRequest('Maybe', '+12025550101', 'EV-3'))).json(), { status: 'ignored' });
+});

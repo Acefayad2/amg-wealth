@@ -37,6 +37,25 @@ numbers are copied into this count store; HighLevel retains the form details.
    `{"status":"already_counted"}` on a repeat. Verify the private report
    total changes once and the team breakdown matches the form choice.
 
-This workflow only counts guests. It does not replace the existing Quo text
-workflow or route records into the SOS spreadsheet. Those integrations have
-separate verification and access requirements.
+The private page also shows each guest's name, booking date/time, and latest
+reply to the booking text. The form webhook must additionally map
+`first_name`, `last_name`, and `phone` from the HighLevel contact. The server
+stores a keyed phone digest for matching replies; it never displays a phone
+number. Existing count-only guests will appear as "Guest name pending" until
+a later booking event supplies their first name.
+
+The confirmed-booking HighLevel workflow remains the trigger for the exact
+approved workshop message, delivered by the AMG Quo number through the AMG app
+server. After Quo accepts that message, the app POSTs the contact ID, phone,
+date, time, and Quo message ID to `/api/captains-booking-status` with the
+`x-amg-booking-status-secret` header. Set the same random
+`AMG_BOOKING_STATUS_SECRET` as a production Functions secret on both Netlify
+sites. Repeated callbacks are safe.
+
+Create a Quo API webhook for `message.received`, scoped to the AMG sending
+number, pointing to `/api/captains-quo-reply`. Save its one-time `whsec_` key as
+`AMG_QUO_WEBHOOK_KEY` on the website. The endpoint verifies the signature and
+accepts only 1, 2, or 3 sent to the AMG number after a recorded booking. It
+displays Confirmed, Needs reschedule, or Not attending respectively. It does
+not modify the HighLevel appointment or SOS spreadsheet. A coordinator still
+handles rescheduling and declined attendance in HighLevel.

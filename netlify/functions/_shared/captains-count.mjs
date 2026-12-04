@@ -68,6 +68,16 @@ function team(value) {
   return TEAMS.has(normalized) ? normalized : 'UNASSIGNED';
 }
 
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const phone = value => {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+  return /^[2-9]\d{2}[2-9]\d{6}$/.test(national) ? `+1${national}` : null;
+};
+const phoneHash = (secret, value) => createHmac('sha256', secret).update(`captains-phone:v1:${value}`).digest('hex');
+const guestKey = id => `guests/${createHash('sha256').update(id).digest('hex')}`;
+const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
 export function createReportHandler({ passcode, sessionSecret, getStore, now = () => Date.now() }) {
   return async req => {
     if (!passcode || !sessionSecret) return response('<h1>Report unavailable</h1><p>Please try again later.</p>', 503);
@@ -86,23 +96,30 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
       const { blobs } = await getStore().list({ prefix: 'guests/' });
       const total = blobs.length;
       const counts = new Map();
+      const guests = [];
       for (let start = 0; start < blobs.length; start += 50) {
         const records = await Promise.all(blobs.slice(start, start + 50).map(blob => getStore().get(blob.key, { type: 'json' })));
         for (const record of records) {
           const name = team(record?.team);
           counts.set(name, (counts.get(name) || 0) + 1);
+          guests.push({ name: record?.name, team: name, addedAt: record?.addedAt, booking: record?.booking, response: record?.response });
         }
       }
       const groups = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       const breakdown = groups.length ? `<h2>By AMG MD</h2><ul class="teams">${groups.map(([name, count]) => `<li><span>${name}</span><strong>${count}</strong></li>`).join('')}</ul>` : '';
-      return response(`<p class="eyebrow">Captains form · private report</p><div class="bar"><h1>Guests added</h1><form method="post" action="/captains"><input type="hidden" name="action" value="signout"><button class="secondary" type="submit">Sign out</button></form></div><div class="number" aria-label="${total} guests">${total}</div><p>Unique guests received by this report since the form connection was activated.</p>${breakdown}<p class="note">Reload this page for the latest count. A guest submitted more than once is counted once.</p>`);
+      guests.sort((a, b) => String(b.booking?.sentAt || b.addedAt || '').localeCompare(String(a.booking?.sentAt || a.addedAt || '')));
+      const rows = guests.length ? guests.map(guest => {
+        const label = { '1': 'Confirmed', '2': 'Needs reschedule', '3': 'Not attending' }[guest.response?.choice] || (guest.booking ? 'Awaiting reply' : 'Not booked');
+        return `<li><span><strong>${escapeHtml(guest.name || 'Guest name pending')}</strong><br><small>${escapeHtml(guest.team)}${guest.booking ? ` · ${escapeHtml(guest.booking.date)} ${escapeHtml(guest.booking.time)}` : ''}</small></span><strong>${label}</strong></li>`;
+      }).join('') : '<li>No guests recorded yet.</li>';
+      return response(`<p class="eyebrow">Captains form · private report</p><div class="bar"><h1>Guests added</h1><form method="post" action="/captains"><input type="hidden" name="action" value="signout"><button class="secondary" type="submit">Sign out</button></form></div><div class="number" aria-label="${total} guests">${total}</div><p>Unique guests received by this report since the form connection was activated.</p>${breakdown}<h2>Guest responses</h2><ul class="teams">${rows}</ul><p class="note">Reload this page for the latest status. Replies to the booking text are shown after a confirmed booking is sent.</p>`);
     } catch {
       return response('<h1>Count unavailable</h1><p>Please try again shortly.</p>', 503);
     }
   };
 }
 
-export function createIntakeHandler({ webhookSecret, getStore, production = true, now = () => Date.now() }) {
+export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, production = true, now = () => Date.now() }) {
   return async req => {
     if (req.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
     if (!production || !webhookSecret) return Response.json({ error: 'Unavailable' }, { status: 503 });
@@ -114,12 +131,78 @@ export function createIntakeHandler({ webhookSecret, getStore, production = true
     if (!data || typeof data !== 'object' || data.form_id !== FORM_ID || data.location_id !== LOCATION_ID || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(data.id)) {
       return Response.json({ error: 'Unrecognized form submission' }, { status: 400 });
     }
-    const key = `guests/${createHash('sha256').update(data.id).digest('hex')}`;
+    const key = guestKey(data.id);
     try {
-      const result = await getStore().setJSON(key, { team: team(data.amg_mds), addedAt: new Date(now()).toISOString() }, { onlyIfNew: true });
+      const guestName = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);
+      const number = phone(data.phone);
+      const result = await getStore().setJSON(key, { team: team(data.amg_mds), addedAt: new Date(now()).toISOString(), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
       return Response.json({ status: result.modified ? 'added' : 'already_counted' }, { headers: { 'cache-control': 'no-store' } });
     } catch {
       return Response.json({ error: 'Guest could not be counted' }, { status: 503 });
     }
+  };
+}
+
+export function createBookingStatusHandler({ webhookSecret, sessionSecret, getStore, production = true, now = () => Date.now() }) {
+  return async req => {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    if (!production || !webhookSecret || !sessionSecret) return json({ error: 'Unavailable' }, 503);
+    if (!equal(req.headers.get('x-amg-booking-status-secret'), webhookSecret)) return json({ error: 'Unauthorized' }, 401);
+    const body = await readLimited(req, 4096);
+    if (body === null) return json({ error: 'Payload too large' }, 413);
+    let data;
+    try { data = JSON.parse(body); } catch { return json({ error: 'Invalid JSON' }, 400); }
+    if (data?.location_id !== LOCATION_ID || typeof data.contact_id !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(data.contact_id) || !phone(data.phone) || !['date', 'time', 'quo_message_id'].every(key => typeof data[key] === 'string' && data[key].length > 0 && data[key].length < 250)) return json({ error: 'Invalid booking' }, 400);
+    const key = guestKey(data.contact_id);
+    try {
+      const store = getStore();
+      const current = await store.get(key, { type: 'json' });
+      if (!current) return json({ status: 'guest_not_counted' });
+      if (current.booking?.quoMessageId === data.quo_message_id) return json({ status: 'already_recorded' });
+      const name = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);
+      await store.setJSON(key, { ...current, ...(!current.name && name ? { name } : {}), phoneHash: phoneHash(sessionSecret, phone(data.phone)), booking: { date: data.date, time: data.time, quoMessageId: data.quo_message_id, sentAt: new Date(now()).toISOString() }, response: null });
+      return json({ status: 'recorded' });
+    } catch { return json({ error: 'Booking status unavailable' }, 503); }
+  };
+}
+
+export function createQuoReplyHandler({ webhookKey, sessionSecret, getStore, production = true, now = () => Date.now() }) {
+  return async req => {
+    if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    if (!production || !webhookKey || !sessionSecret) return json({ error: 'Unavailable' }, 503);
+    const body = await readLimited(req, 32768);
+    if (body === null) return json({ error: 'Payload too large' }, 413);
+    const id = req.headers.get('webhook-id');
+    const stamp = req.headers.get('webhook-timestamp');
+    const signatures = req.headers.get('webhook-signature') || '';
+    const timestamp = Number(stamp);
+    if (!id || !stamp || !Number.isFinite(timestamp) || Math.abs(Math.floor(now() / 1000) - timestamp) > 300 || !/^whsec_[A-Za-z0-9+/=_-]+$/.test(webhookKey)) return json({ error: 'Invalid signature' }, 401);
+    const secret = Buffer.from(webhookKey.slice(6), 'base64');
+    const expected = createHmac('sha256', secret).update(`${id}.${stamp}.${body}`).digest('base64');
+    if (!signatures.split(' ').some(part => part.startsWith('v1,') && equal(part.slice(3), expected))) return json({ error: 'Invalid signature' }, 401);
+    let event;
+    try { event = JSON.parse(body); } catch { return json({ error: 'Invalid JSON' }, 400); }
+    if (event?.type !== 'message.received' || typeof event.id !== 'string' || event?.data?.resource?.direction !== 'incoming') return json({ status: 'ignored' });
+    const choice = String(event.data.resource.text || '').trim();
+    const sender = phone(event.data.context?.senderIdentifier);
+    const recipients = event.data.context?.recipientIdentifiers;
+    const receivedAt = Date.parse(event.data.resource.createdAt);
+    if (!['1', '2', '3'].includes(choice) || !sender || !Array.isArray(recipients) || !recipients.includes('+13017602910') || !Number.isFinite(receivedAt)) return json({ status: 'ignored' });
+    try {
+      const store = getStore();
+      const { blobs } = await store.list({ prefix: 'guests/' });
+      const targetHash = phoneHash(sessionSecret, sender);
+      let match;
+      for (const blob of blobs) {
+        const record = await store.get(blob.key, { type: 'json' });
+        const sentAt = Date.parse(record?.booking?.sentAt);
+        if (record?.phoneHash === targetHash && Number.isFinite(sentAt) && receivedAt >= sentAt && receivedAt <= sentAt + 30 * 86400000 && (!match || sentAt > match.sentAt)) match = { key: blob.key, record, sentAt };
+      }
+      if (!match) return json({ status: 'no_booking_match' });
+      if (match.record.response?.eventId === event.id) return json({ status: 'already_recorded' });
+      if (match.record.response && Date.parse(match.record.response.receivedAt) > receivedAt) return json({ status: 'older_reply' });
+      await store.setJSON(match.key, { ...match.record, response: { choice, receivedAt: new Date(receivedAt).toISOString(), eventId: event.id } });
+      return json({ status: 'recorded' });
+    } catch { return json({ error: 'Reply status unavailable' }, 503); }
   };
 }

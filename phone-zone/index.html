@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Phone Zone leaderboard · AMG</title>
+  <link rel="stylesheet" href="/phone-zone/board.css">
+  <script type="module" src="/phone-zone/board.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="brand">Anointed Money Group</p><h1 id="board-title">Phone Zone leaderboard</h1></div>
+      <div class="controls"><button id="fullscreen" type="button" hidden>Full screen</button><button id="sign-out" type="button" hidden>Sign out</button></div>
+    </header>
+    <section id="login" class="login" hidden>
+      <h2>Sign in to view the board</h2>
+      <p>Use your AMG app account. Only approved members can see the leaderboard.</p>
+      <form id="login-form">
+        <label>Email<input id="email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <button id="login-button" type="submit">Sign in</button>
+      </form>
+    </section>
+    <p id="status" role="status">Checking your AMG account…</p>
+    <section id="board" hidden>
+      <div class="summary"><div><span id="session-date"></span><strong id="session-state"></strong></div><span id="updated"></span></div>
+      <div id="goals" class="goals"></div>
+      <div class="ranking"><div class="ranking-head"><span>#</span><span>Agent</span><span>Calls</span><span>Appts</span><span>Guests</span></div><div id="ranking-rows"></div></div>
+      <p class="footnote">Calls and outcomes are reported by agents. This board refreshes every 30 seconds.</p>
+    </section>
+  </main>
+</body>
+</html>

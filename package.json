@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/admin.mjs --bundle --format=esm --outfile=admin/admin.js --minify && esbuild src/admin-setup.mjs --bundle --format=esm --outfile=admin/setup/setup.js --minify && npm run build:intake",
+    "build": "esbuild src/admin.mjs --bundle --format=esm --outfile=admin/admin.js --minify && esbuild src/admin-setup.mjs --bundle --format=esm --outfile=admin/setup/setup.js --minify && esbuild src/phone-zone-board.mjs --bundle --format=esm --outfile=phone-zone/board.js --minify && npm run build:intake",
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "build:intake": "node -e \"require('fs').rmSync('intake/dist',{recursive:true,force:true})\" && esbuild intake/app.mjs --bundle --splitting --format=esm --loader:.ttf=binary --outdir=intake/dist --minify"

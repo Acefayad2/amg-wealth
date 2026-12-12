@@ -38,6 +38,10 @@ for reply matching; it does not store or display raw phone numbers.
    | `phone` | HighLevel contact phone, used only for a keyed reply-matching digest |
    | `event_date` | Workshop date (`YYYY-MM-DD`) when the form supports choosing an event |
 
+   HighLevel's standard Webhook action can place configured Custom Data fields
+   inside a `customData` object. The intake reads that object and also accepts
+   the earlier flat mapping for compatibility.
+
 5. Test with an isolated fictional contact. The webhook should return
    `{"status":"added"}` on the first submission and
    `{"status":"already_counted"}` on a repeat. Verify the private report

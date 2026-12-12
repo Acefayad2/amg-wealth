@@ -135,7 +135,7 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         for (const guest of guests) counts.set(guest.day, (counts.get(guest.day) || 0) + 1);
         const dates = [...counts].sort((a, b) => a[0] === 'unknown' ? 1 : b[0] === 'unknown' ? -1 : b[0].localeCompare(a[0]));
         const tiles = dates.length ? dates.map(([day, count]) => `<li><a href="${captainsLink(day)}"><span>${escapeHtml(dayLabel(day))}</span><small>${count} ${count === 1 ? 'guest' : 'guests'} →</small></a></li>`).join('') : '<li>No guests recorded yet.</li>';
-        return response(`${header}<div class="number" aria-label="${total} guests">${total}</div><p>Guests registered through the Captains form. Select a workshop or appointment date to see its baseshops.</p><h2>Event dates</h2><ul class="tiles">${tiles}</ul>`);
+        return response(`${header}<div class="number" aria-label="${total} ${total === 1 ? 'guest' : 'guests'}">${total}</div><p>Guests registered through the Captains form. Select a workshop or appointment date to see its baseshops.</p><h2>Event dates</h2><ul class="tiles">${tiles}</ul>`);
       }
       const datedGuests = guests.filter(guest => guest.day === selectedDay);
       if (!datedGuests.length) return response(`${header}<a class="crumb" href="/captains">← All dates</a><p>No guests are assigned to this event date.</p>`, 404);
@@ -145,7 +145,7 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         for (const guest of datedGuests) counts.set(guest.team, (counts.get(guest.team) || 0) + 1);
         const teams = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
         const tiles = teams.map(([name, count]) => `<li><a href="${captainsLink(selectedDay, name)}"><span>${escapeHtml(name)}</span><small>${count} ${count === 1 ? 'guest' : 'guests'} →</small></a></li>`).join('');
-        return response(`${header}<a class="crumb" href="/captains">← All dates</a><h2>${dateHeading}</h2><p>${datedGuests.length} guests assigned to this date. Select a baseshop to see their responses.</p><ul class="tiles">${tiles}</ul>`);
+        return response(`${header}<a class="crumb" href="/captains">← All dates</a><h2>${dateHeading}</h2><p>${datedGuests.length} ${datedGuests.length === 1 ? 'guest' : 'guests'} assigned to this date. Select a baseshop to see their responses.</p><ul class="tiles">${tiles}</ul>`);
       }
       const teamGuests = datedGuests.filter(guest => guest.team === selectedTeam);
       if (!teamGuests.length) return response(`${header}<a class="crumb" href="${captainsLink(selectedDay)}">← ${dateHeading}</a><p>No guests were registered for this baseshop.</p>`, 404);

@@ -46,21 +46,23 @@ test('private report hides the count until a valid passcode creates a signed ses
 test('authenticated HighLevel form submissions count unique guests only', async () => {
   assert.equal((await submit(guest('GuestABC123'), 'wrong')).status, 401);
   assert.equal(data.size, 0);
-  assert.equal((await submit({ ...guest('GuestABC123'), form_id: 'other-form' })).status, 400);
-  assert.equal((await submit({ ...guest('GuestABC123'), location_id: 'other-location' })).status, 400);
-  assert.equal((await submit({ ...guest('GuestABC123'), id: '../../guest' })).status, 400);
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), form_id: 'other-form' })).json(), { error: 'Unrecognized form submission', field: 'form_id' });
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), location_id: 'other-location' })).json(), { error: 'Unrecognized form submission', field: 'location_id' });
+  assert.equal((await submit({ form_id: FORM_ID, location: { id: 'other-location' }, id: 'GuestABC123' })).status, 400);
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), id: '../../guest' })).json(), { error: 'Unrecognized form submission', field: 'id' });
   assert.equal(data.size, 0);
 
   assert.deepEqual(await (await submit({ ...guest('GuestABC123'), amg_mds: 'AMG' })).json(), { status: 'added' });
   assert.deepEqual(await (await submit(guest('GuestABC123'))).json(), { status: 'already_counted' });
   assert.deepEqual(await (await submit({ ...guest('GuestDEF456'), amg_mds: 'CFC' })).json(), { status: 'added' });
-  assert.equal(data.size, 2);
+  assert.deepEqual(await (await submit({ form_id: FORM_ID, location: { id: LOCATION_ID }, id: 'GuestGHI789', first_name: 'Fictional', last_name: 'Guest', amg_mds: 'AMG' })).json(), { status: 'added' });
+  assert.equal(data.size, 3);
   assert([...data.keys()].every(key => /^guests\/[a-f0-9]{64}$/.test(key)));
 
   const cookie = sessionCookie('server-session-secret', now);
   const page = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
   const html = await page.text();
-  assert.match(html, /aria-label="2 guests"/);
+  assert.match(html, /aria-label="3 guests"/);
   assert.match(html, /date=2026-12-05/);
   const dated = await report(new Request(`${origin}/captains?date=2026-12-05`, { headers: { cookie } }));
   const baseshops = await dated.text();

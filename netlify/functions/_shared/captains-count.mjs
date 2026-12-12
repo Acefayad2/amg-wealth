@@ -171,7 +171,8 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     if (body === null) return Response.json({ error: 'Payload too large' }, { status: 413 });
     let data;
     try { data = JSON.parse(body); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
-    if (!data || typeof data !== 'object' || data.form_id !== FORM_ID || data.location_id !== LOCATION_ID || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(data.id)) {
+    const locationId = data?.location_id ?? data?.location?.id;
+    if (!data || typeof data !== 'object' || data.form_id !== FORM_ID || locationId !== LOCATION_ID || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(data.id)) {
       return Response.json({ error: 'Unrecognized form submission' }, { status: 400 });
     }
     const key = guestKey(data.id);

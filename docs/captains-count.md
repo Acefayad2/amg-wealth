@@ -29,7 +29,7 @@ for reply matching; it does not store or display raw phone numbers.
    | Key | Value |
    | --- | --- |
    | `form_id` | `9uaKMC8UAtKgK94B0fFk` |
-   | `location_id` | `AtelQSh1fxukFliTx7sh` |
+   | `location_id` | `AtelQSh1fxukFliTx7sh` (HighLevel also includes `location.id` in standard webhook data) |
    | `id` | HighLevel Contact ID |
    | `amg_mds` | Contact custom field `AMG MDs` |
    | `first_name` | HighLevel contact first name |

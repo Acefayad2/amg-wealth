@@ -8,9 +8,11 @@ excluded from indexing and uses no shared static data file.
 AMG Communications has a **Captains Tracker** sidebar view for CRM admins. It
 groups guests by workshop month, allows an admin to mark attendance as pending,
 attended, or did not attend, and adds a guest manually. Attendance is separate
-from the Quo RSVP: the public tracker shows green only after an admin marks
-attended, red after an admin marks did not attend, and yellow while attendance
-is pending. The RSVP remains visible in the guest row.
+from the Quo text reply. On both tracker views, translucent green means a guest
+replied `1` to confirm, red means they replied `3` that they will not attend,
+and yellow means follow-up is needed after reply `2` or no reply. The visible
+labels and key explain the colors. An admin's attendance choice is shown
+separately and does not change the reply color.
 
 The tracker shows guests for six calendar months after their workshop date.
 Guests without an event date use their registration date. A daily scheduled
@@ -87,9 +89,10 @@ The private page groups guests by workshop/appointment date, then by the form's
 explicit form `event_date`. The December 5, 2026 fallback applies only to
 legacy count-only submissions received by that day. Later submissions without
 an appointment or form date appear under "Event date pending". Each
-baseshop opens a guest list. Each row shows the separate attendance status and
-the RSVP label for reply 1 (confirmed), reply 2 (rescheduled), reply 3
-(not attending), or no reply. Booking date/time appears when available.
+baseshop opens a guest list. Each row is shaded by text reply: reply 1
+(confirmed), reply 2 (needs follow-up to reschedule), reply 3 (not attending),
+or no reply (needs follow-up). Admin-controlled attendance appears separately.
+Booking date/time appears when available.
 
 The form webhook receives `first_name`, `last_name`, and `phone` from the
 standard HighLevel contact payload. The server

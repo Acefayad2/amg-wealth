@@ -26,10 +26,12 @@ test('admin adds a HighLevel guest once and attendance updates the private track
   const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore: () => store, now: () => now });
   const html = await (await report(new Request(`${origin}/captains?date=2026-12-19&baseshop=CFC`, { headers: { cookie: sessionCookie('session-secret', now) } }))).text();
   assert.match(html, /Fictional Guest/);
-  assert.match(html, /status-attended[^>]*>Attended/);
+  assert.match(html, /class="reply-follow-up"/);
+  assert.match(html, /Attended/);
   assert.equal((await admin(request({ action: 'set_attendance', id, status: 'no_show' }))).status, 200);
   const red = await (await report(new Request(`${origin}/captains?date=2026-12-19&baseshop=CFC`, { headers: { cookie: sessionCookie('session-secret', now) } }))).text();
-  assert.match(red, /status-no-show[^>]*>Did not attend/);
+  assert.match(red, /class="reply-follow-up"/);
+  assert.match(red, /Did not attend/);
   assert.equal((await admin(request({ action: 'set_attendance', id: 'guests/fake', status: 'attended' }))).status, 400);
 });
 

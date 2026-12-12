@@ -185,8 +185,16 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
       const suppliedEventDate = customData.amg_captains_event_date || data.amg_captains_event_date || data.event_date || data.calendar?.startTime;
       const selectedEventDate = eventDate(suppliedEventDate);
       if (suppliedEventDate && !selectedEventDate) return json({ error: 'Invalid event date' }, 400);
-      const result = await getStore().setJSON(key, { team: team(customData.amg_captains_baseshop ?? data.amg_captains_baseshop ?? data.amg_mds), addedAt: new Date(now()).toISOString(), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
-      return Response.json({ status: result.modified ? 'added' : 'already_counted' }, { headers: { 'cache-control': 'no-store' } });
+      const store = getStore();
+      const result = await store.setJSON(key, { team: team(customData.amg_captains_baseshop ?? data.amg_captains_baseshop ?? data.amg_mds), addedAt: new Date(now()).toISOString(), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      if (!result.modified && selectedEventDate) {
+        const current = await store.get(key, { type: 'json' });
+        if (current && current.eventDate !== selectedEventDate) {
+          await store.setJSON(key, { ...current, eventDate: selectedEventDate });
+          return json({ status: 'date_updated' });
+        }
+      }
+      return json({ status: result.modified ? 'added' : 'already_counted' });
     } catch {
       return Response.json({ error: 'Guest could not be counted' }, { status: 503 });
     }

@@ -7,8 +7,7 @@ const now = Date.parse('2026-12-04T15:00:00Z');
 const data = new Map();
 const store = {
   async setJSON(key, value, options) {
-    assert.equal(options.onlyIfNew, true);
-    if (data.has(key)) return { modified: false };
+    if (options?.onlyIfNew && data.has(key)) return { modified: false };
     data.set(key, value);
     return { modified: true };
   },
@@ -94,4 +93,16 @@ test('intake stays closed outside production and fails closed when storage is un
   assert.equal((await preview(new Request(`${origin}/api/captains-intake`, { method: 'POST' }))).status, 503);
   const broken = createIntakeHandler({ webhookSecret: 'test-webhook-secret', getStore: () => ({ setJSON: async () => { throw Error('storage down'); } }) });
   assert.equal((await broken(new Request(`${origin}/api/captains-intake`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-amg-captains-secret': 'test-webhook-secret' }, body: JSON.stringify(guest('GuestGHI789')) }))).status, 503);
+});
+
+test('a later Captains booking fills the date without counting the guest twice', async () => {
+  const id = 'FictionalLaterDate';
+  const payload = { customData: { amg_captains_form_id: FORM_ID, amg_captains_location_id: LOCATION_ID, amg_captains_contact_id: id, amg_captains_baseshop: 'CFC' }, first_name: 'Fictional', last_name: 'Later' };
+  assert.deepEqual(await (await submit(payload)).json(), { status: 'added' });
+  assert.deepEqual(await (await submit({ ...payload, customData: { ...payload.customData, amg_captains_event_date: '2026-12-15' } })).json(), { status: 'date_updated' });
+  assert.deepEqual(await (await submit({ ...payload, customData: { ...payload.customData, amg_captains_event_date: '2026-12-15' } })).json(), { status: 'already_counted' });
+  assert.equal(data.size, 6);
+  const cookie = sessionCookie('server-session-secret', now);
+  const page = await report(new Request(`${origin}/captains?date=2026-12-15&baseshop=CFC`, { headers: { cookie } }));
+  assert.match(await page.text(), /Fictional Later/);
 });

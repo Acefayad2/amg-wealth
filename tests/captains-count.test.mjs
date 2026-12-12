@@ -56,18 +56,29 @@ test('authenticated HighLevel form submissions count unique guests only', async 
   assert.deepEqual(await (await submit(guest('GuestABC123'))).json(), { status: 'already_counted' });
   assert.deepEqual(await (await submit({ ...guest('GuestDEF456'), amg_mds: 'CFC' })).json(), { status: 'added' });
   assert.deepEqual(await (await submit({ form_id: FORM_ID, location: { id: LOCATION_ID }, id: 'GuestGHI789', first_name: 'Fictional', last_name: 'Guest', amg_mds: 'AMG' })).json(), { status: 'added' });
-  assert.equal(data.size, 3);
+  assert.deepEqual(await (await submit({
+    form_id: 'HighLevel standard field', id: 'DifferentStandardId', location: { id: LOCATION_ID },
+    amg_captains_form_id: FORM_ID, amg_captains_location_id: LOCATION_ID,
+    amg_captains_contact_id: 'FictionalDec19', amg_captains_baseshop: 'AMG',
+    amg_captains_event_date: 'Saturday, December 19, 2026', first_name: 'Fictional', last_name: 'Dec19',
+  })).json(), { status: 'added' });
+  assert.equal(data.size, 4);
   assert([...data.keys()].every(key => /^guests\/[a-f0-9]{64}$/.test(key)));
 
   const cookie = sessionCookie('server-session-secret', now);
   const page = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
   const html = await page.text();
-  assert.match(html, /aria-label="3 guests"/);
+  assert.match(html, /aria-label="4 guests"/);
   assert.match(html, /date=2026-12-05/);
+  assert.match(html, /date=2026-12-19/);
   const dated = await report(new Request(`${origin}/captains?date=2026-12-05`, { headers: { cookie } }));
   const baseshops = await dated.text();
   assert.match(baseshops, /baseshop=AMG/);
   assert.match(baseshops, /baseshop=CFC/);
+  const december19 = await report(new Request(`${origin}/captains?date=2026-12-19`, { headers: { cookie } }));
+  assert.match(await december19.text(), /baseshop=AMG/);
+  const guestList = await report(new Request(`${origin}/captains?date=2026-12-19&baseshop=AMG`, { headers: { cookie } }));
+  assert.match(await guestList.text(), /Fictional Dec19/);
 });
 
 test('intake stays closed outside production and fails closed when storage is unavailable', async () => {

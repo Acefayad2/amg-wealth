@@ -28,10 +28,11 @@ for reply matching; it does not store or display raw phone numbers.
 
    | Key | Value |
    | --- | --- |
-   | `form_id` | `9uaKMC8UAtKgK94B0fFk` |
-   | `location_id` | `AtelQSh1fxukFliTx7sh` (HighLevel also includes `location.id` in standard webhook data) |
-   | `id` | HighLevel Contact ID |
-   | `amg_mds` | Contact custom field `AMG MDs` |
+   | `amg_captains_form_id` | `9uaKMC8UAtKgK94B0fFk` |
+   | `amg_captains_location_id` | `AtelQSh1fxukFliTx7sh` |
+   | `amg_captains_contact_id` | HighLevel Contact ID |
+   | `amg_captains_baseshop` | Contact custom field `AMG MDs` |
+   | `amg_captains_event_date` | Appointment Start Date |
    | `first_name` | HighLevel contact first name |
    | `last_name` | HighLevel contact last name |
    | `phone` | HighLevel contact phone, used only for a keyed reply-matching digest |
@@ -44,21 +45,19 @@ for reply matching; it does not store or display raw phone numbers.
 
 The private page groups guests by workshop/appointment date, then by the form's
 `AMG MDs` baseshop choice. The booked appointment date takes priority over an
-explicit form `event_date`. The current form invitation is fixed to December 5,
-2026, so count-only submissions received by that date appear under December 5;
-submissions without an event date after that day appear under "Event date pending"
-until a booking or form date is supplied. Each
+explicit form `event_date`. The December 5, 2026 fallback applies only to
+legacy count-only submissions received by that day. Later submissions without
+an appointment or form date appear under "Event date pending". Each
 baseshop opens a guest list. Status badges show green for reply 1 (confirmed),
 red for reply 2 (rescheduled), yellow for no reply, and gray for reply 3
 (not attending). Booking date/time appears on each guest row when available.
 
-The form webhook must additionally map
-`first_name`, `last_name`, and `phone` from the HighLevel contact. The server
+The form webhook receives `first_name`, `last_name`, and `phone` from the
+standard HighLevel contact payload. The server
 stores a keyed phone digest for matching replies; it never displays a phone
 number. Existing count-only guests appear as "Guest name pending" until a later
-booking event supplies their first name; the current production form action only
-sends ID and baseshop, so this mapping is required for future registrations to
-show names immediately. The date navigation and existing counts work without it.
+booking event supplies their first name. The date navigation and existing counts
+work without names.
 
 The confirmed-booking HighLevel workflow remains the trigger for the exact
 approved workshop message, delivered by the AMG Quo number through the AMG app

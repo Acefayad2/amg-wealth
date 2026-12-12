@@ -42,9 +42,18 @@ for reply matching; it does not store or display raw phone numbers.
    inside a `customData` object. The intake reads that object and also accepts
    the earlier flat mapping for compatibility.
 
+   A Form Submitted trigger does not provide the booked appointment date. Use
+   a separate webhook-only workflow with **Customer Booked Appointment**
+   triggers filtered to the Captains BOM and FSS calendars. Send the same
+   authenticated intake fields, with `amg_captains_event_date` mapped to
+   `{{appointment.only_start_date}}`. This can run before or after the form
+   workflow: the intake adds a new guest or fills the date on the existing one.
+   Keep the Quo messaging action in the form workflow only.
+
 5. Test with an isolated fictional contact. The webhook should return
    `{"status":"added"}` on the first submission and
-   `{"status":"already_counted"}` on a repeat. Verify the private report
+   `{"status":"already_counted"}` on a repeat, and
+   `{"status":"date_updated"}` when the booking date arrives later. Verify the private report
    total changes once and the team breakdown matches the form choice.
 
 The private page groups guests by workshop/appointment date, then by the form's

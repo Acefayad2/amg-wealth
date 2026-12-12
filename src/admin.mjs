@@ -27,6 +27,7 @@ const inquiryState = { records: [], total: 0, page: 1, pageSize: 25, loading: fa
 let licensingDeletePerson = null;
 const licensingState = { people: [], learners: [], total: 0, tracked: 0, unlicensed: 0, licensed: 0, eoCompleted: 0, appointed: 0, followUpsDue: 0, category: "all", page: 1, pageSize: 25, query: "", status: "", loading: false, error: "", requestId: 0, controller: null, preview: false };
 const learningProgressState = { learners: [], total: 0, page: 1, pageSize: 25, loading: false, error: "", requestId: 0, controller: null };
+const captainsState = { guests: [], month: "", loading: false, busyId: null };
 let learningProgressTimer = null;
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 const initials = (name) => String(name || "?").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
@@ -358,13 +359,61 @@ function openLicensingPerson(person = null) {
 function showAdminView(view) {
   const inquiries = view === "inquiries";
   const licensing = view === "licensing";
-  $("#communications-view").hidden = inquiries || licensing;
+  const captains = view === "captains";
+  $("#communications-view").hidden = inquiries || licensing || captains;
   $("#inquiries-view").hidden = !inquiries;
   $("#licensing-view").hidden = !licensing;
-  $(".sidebar").classList.toggle("focused-mode", inquiries || licensing);
+  $("#captains-view").hidden = !captains;
+  $(".sidebar").classList.toggle("focused-mode", inquiries || licensing || captains);
   document.querySelectorAll("[data-admin-view]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.adminView === view)));
   if (inquiries) void loadInquiries();
   if (licensing) { void loadLicensing(); void loadExamCalendar(); }
+  if (captains) void loadCaptains();
+}
+
+async function captainsApi(body) {
+  const { data, error } = await authClient.auth.getSession();
+  if (error) throw error;
+  if (!data.session?.access_token) throw new Error("Sign in required.");
+  const response = await fetch('/api/admin/captains', {
+    method: body ? 'POST' : 'GET',
+    headers: { authorization: `Bearer ${data.session.access_token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || 'Captains data could not be loaded.');
+  return payload;
+}
+
+const captainsDate = value => value === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
+const captainsMonth = value => value === 'unknown' ? 'unknown' : value.slice(0, 7);
+
+function renderCaptains() {
+  const months = [...new Set(captainsState.guests.map(guest => captainsMonth(guest.eventDate)))].sort((a, b) => b.localeCompare(a));
+  if (months.length && !months.includes(captainsState.month)) captainsState.month = months[0];
+  $('#captains-month').innerHTML = months.length ? months.map(month => `<option value="${escapeHtml(month)}">${month === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))}</option>`).join('') : '<option value="">No event months yet</option>';
+  $('#captains-month').value = captainsState.month;
+  const guests = captainsState.guests.filter(guest => captainsMonth(guest.eventDate) === captainsState.month);
+  $('#captains-summary').textContent = `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} in this month · records kept for six months`;
+  $('#captains-list').innerHTML = guests.length ? guests.map(guest => `<article class="captains-row" data-attendance="${escapeHtml(guest.attendance)}"><div><time>${escapeHtml(captainsDate(guest.eventDate))}</time><h2>${escapeHtml(guest.name)}</h2><p>${escapeHtml(guest.team)} baseshop · ${guest.source === 'communications' ? 'Added here' : 'Captains form'} · RSVP: ${escapeHtml(({ '1': 'Confirmed', '2': 'Reschedule', '3': 'Not attending' })[guest.response] || 'No response')}</p></div><label>Attendance<select data-captains-id="${escapeHtml(guest.id)}" ${captainsState.busyId === guest.id ? 'disabled' : ''}><option value="pending" ${guest.attendance === 'pending' ? 'selected' : ''}>Pending</option><option value="attended" ${guest.attendance === 'attended' ? 'selected' : ''}>Attended</option><option value="no_show" ${guest.attendance === 'no_show' ? 'selected' : ''}>Did not attend</option></select></label></article>`).join('') : '<p class="empty">No guests for this month yet.</p>';
+  $('#captains-list').setAttribute('aria-busy', String(captainsState.loading));
+}
+
+async function loadCaptains() {
+  if (captainsState.loading) return;
+  captainsState.loading = true;
+  $('#captains-error').hidden = true;
+  $('#captains-list').setAttribute('aria-busy', 'true');
+  try {
+    captainsState.guests = (await captainsApi()).guests || [];
+    renderCaptains();
+  } catch (error) {
+    $('#captains-error').textContent = error.message;
+    $('#captains-error').hidden = false;
+  } finally {
+    captainsState.loading = false;
+    $('#captains-list').setAttribute('aria-busy', 'false');
+  }
 }
 
 function showStartup(message = "Restoring your secure AMG session and checking CRM admin access…") {
@@ -387,6 +436,9 @@ function showStartupError(message) {
 
 function showLogin(message = "") {
   renderAccountProfile(null);
+  captainsState.guests = [];
+  captainsState.month = '';
+  $('#captains-list').replaceChildren();
   $("#startup-view").hidden = true;
   $("#app").hidden = true;
   $("#auth-view").hidden = false;
@@ -1083,6 +1135,47 @@ $("#sign-out").addEventListener("click", async () => {
 $("#startup-retry").addEventListener("click", () => authClient ? verifyAdminSession() : init());
 $("#startup-sign-in").addEventListener("click", () => showLogin());
 document.querySelectorAll("[data-admin-view]").forEach((button) => button.addEventListener("click", () => showAdminView(button.dataset.adminView)));
+$('#refresh-captains').addEventListener('click', () => loadCaptains());
+$('#captains-month').addEventListener('change', event => { captainsState.month = event.target.value; renderCaptains(); });
+$('#captains-list').addEventListener('change', async event => {
+  const select = event.target.closest('[data-captains-id]');
+  if (!select || captainsState.busyId) return;
+  const guest = captainsState.guests.find(item => item.id === select.dataset.captainsId);
+  if (!guest || guest.attendance === select.value) return;
+  const previous = guest.attendance;
+  captainsState.busyId = guest.id;
+  select.disabled = true;
+  try {
+    await captainsApi({ action: 'set_attendance', id: guest.id, status: select.value });
+    guest.attendance = select.value;
+    select.closest('.captains-row').dataset.attendance = select.value;
+    toast('Attendance saved to the Captains Tracker.');
+  } catch (error) {
+    select.value = previous;
+    $('#captains-error').textContent = error.message;
+    $('#captains-error').hidden = false;
+  } finally {
+    captainsState.busyId = null;
+    select.disabled = false;
+  }
+});
+$('#captains-add-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('[type="submit"]');
+  button.disabled = true;
+  $('#captains-add-error').textContent = '';
+  try {
+    const result = await captainsApi({ action: 'add_guest', name: $('#captains-name').value, phone: $('#captains-phone').value, eventDate: $('#captains-date').value, team: $('#captains-baseshop').value });
+    event.currentTarget.reset();
+    captainsState.month = '';
+    await loadCaptains();
+    toast(result.status === 'added' ? 'Guest saved in HighLevel and Captains Tracker.' : 'This HighLevel guest is already tracked.');
+  } catch (error) {
+    $('#captains-add-error').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 $("#refresh-inquiries").addEventListener("click", () => loadInquiries(1));
 $("#previous-inquiries").addEventListener("click", () => loadInquiries(inquiryState.page - 1));
 $("#next-inquiries").addEventListener("click", () => loadInquiries(inquiryState.page + 1));

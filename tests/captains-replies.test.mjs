@@ -46,11 +46,12 @@ test('HighLevel booking and signed Quo replies update only the matching private 
   assert.match(baseshops, /baseshop=AMG/);
   assert.doesNotMatch(baseshops, /&lt;Fictional&gt; Guest/);
   const confirmed = await view('/captains?date=2026-12-05&baseshop=AMG');
-  assert.match(confirmed, /status-confirmed[^>]*>Confirmed/);
+  assert.match(confirmed, /status-pending[^>]*>Pending attendance/);
+  assert.match(confirmed, /RSVP: Confirmed/);
   assert.match(confirmed, /&lt;Fictional&gt; Guest/);
   assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'recorded' });
   const rescheduled = await view('/captains?date=2026-12-05&baseshop=AMG');
-  assert.match(rescheduled, /status-reschedule[^>]*>Rescheduled/);
+  assert.match(rescheduled, /RSVP: Rescheduled/);
   assert.deepEqual(await (await reply(quoRequest('2', '+12025550101', 'EV-2', new Date(now + 2000).toISOString()))).json(), { status: 'already_recorded' });
   assert.deepEqual(await (await reply(quoRequest('3', '+12025550101', 'EV-3', new Date(now + 3000).toISOString()))).json(), { status: 'recorded' });
   const html = await view('/captains?date=2026-12-05&baseshop=AMG');
@@ -73,7 +74,8 @@ test('event dates and baseshops keep guests separate and show no response in yel
   assert.doesNotMatch(baseshops, /baseshop=AMG/);
   const guests = await view('/captains?date=2026-12-12&baseshop=CFC');
   assert.match(guests, /Second Guest/);
-  assert.match(guests, /status-pending[^>]*>No response/);
+  assert.match(guests, /status-pending[^>]*>Pending attendance/);
+  assert.match(guests, /RSVP: No response/);
   assert.doesNotMatch(guests, /&lt;Fictional&gt; Guest/);
   assert.doesNotMatch(guests, /202-555-0101/);
   const moved = { location_id: LOCATION_ID, contact_id: second.id, phone: second.phone, date: 'Dec 19, 2026', time: '10:00 AM', quo_message_id: 'AC-outbound-2' };

@@ -1,13 +1,39 @@
-# Captains guest count
+# Captains Tracker
 
 The private report is served from `https://anointedmoneygroup.com/captains` by the
 `captains-report` Netlify function. The passcode is checked server-side; the
 browser receives a signed, HTTP-only cookie valid for 12 hours. The report is
 excluded from indexing and uses no shared static data file.
 
-The count starts when the form connection is activated. It counts unique
-HighLevel contact IDs, so submitting the same guest again does not increase
-the total. The form choice in `AMG MDs` is shown as a team breakdown. An absent
+AMG Communications has a **Captains Tracker** sidebar view for CRM admins. It
+groups guests by workshop month, allows an admin to mark attendance as pending,
+attended, or did not attend, and adds a guest manually. Attendance is separate
+from the Quo RSVP: the public tracker shows green only after an admin marks
+attended, red after an admin marks did not attend, and yellow while attendance
+is pending. The RSVP remains visible in the guest row.
+
+The tracker shows guests for six calendar months after their workshop date.
+Guests without an event date use their registration date. A daily scheduled
+function removes expired tracker guest and attendance records. This retention
+does not delete HighLevel contacts or alter HighLevel's retention settings.
+Existing older records are included in the cleanup when it first runs.
+
+Manual guest entry first upserts the contact in the AMG HighLevel sub-account,
+then adds `captains guest`, baseshop, and event-date tags without replacing any
+existing contact tags. Only after HighLevel confirms those steps is the guest
+added to the private tracker. Manual entry does not send a text or book an
+appointment. Set `AMG_HIGHLEVEL_CONTACTS_TOKEN` to a HighLevel sub-account
+private integration token with `contacts.write`, scoped to the AMG location,
+as a Functions secret on the `amg-wealth` Netlify site. Until that connection
+is configured, manual entry fails closed. Verify in HighLevel that contact
+creation or these tags do not trigger an unrelated outbound workflow before
+enabling manual entry.
+
+The count starts when the form connection is activated. Form submissions count
+unique HighLevel contact IDs, so submitting the same guest again does not
+increase that record's total. Manual entries use the HighLevel contact ID and
+event date, so the same person can be added for a later workshop. The form
+choice in `AMG MDs` is shown as a team breakdown. An absent
 or unrecognized choice is grouped under `UNASSIGNED`. The private count store
 keeps guest names when supplied by HighLevel and a keyed digest of phone numbers
 for reply matching; it does not store or display raw phone numbers.
@@ -61,9 +87,9 @@ The private page groups guests by workshop/appointment date, then by the form's
 explicit form `event_date`. The December 5, 2026 fallback applies only to
 legacy count-only submissions received by that day. Later submissions without
 an appointment or form date appear under "Event date pending". Each
-baseshop opens a guest list. Status badges show green for reply 1 (confirmed),
-red for reply 2 (rescheduled), yellow for no reply, and gray for reply 3
-(not attending). Booking date/time appears on each guest row when available.
+baseshop opens a guest list. Each row shows the separate attendance status and
+the RSVP label for reply 1 (confirmed), reply 2 (rescheduled), reply 3
+(not attending), or no reply. Booking date/time appears when available.
 
 The form webhook receives `first_name`, `last_name`, and `phone` from the
 standard HighLevel contact payload. The server

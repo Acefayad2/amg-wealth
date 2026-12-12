@@ -62,15 +62,23 @@ test('authenticated HighLevel form submissions count unique guests only', async 
     amg_captains_contact_id: 'FictionalDec19', amg_captains_baseshop: 'AMG',
     amg_captains_event_date: 'Saturday, December 19, 2026', first_name: 'Fictional', last_name: 'Dec19',
   })).json(), { status: 'added' });
-  assert.equal(data.size, 4);
+  assert.deepEqual(await (await submit({
+    form_id: 'HighLevel standard field', id: 'DifferentStandardId', location: { id: LOCATION_ID },
+    customData: { amg_captains_form_id: FORM_ID, amg_captains_location_id: LOCATION_ID,
+      amg_captains_contact_id: 'FictionalDec20', amg_captains_baseshop: 'CFC',
+      amg_captains_event_date: 'December 20, 2026' },
+    first_name: 'Fictional', last_name: 'Dec20',
+  })).json(), { status: 'added' });
+  assert.equal(data.size, 5);
   assert([...data.keys()].every(key => /^guests\/[a-f0-9]{64}$/.test(key)));
 
   const cookie = sessionCookie('server-session-secret', now);
   const page = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
   const html = await page.text();
-  assert.match(html, /aria-label="4 guests"/);
+  assert.match(html, /aria-label="5 guests"/);
   assert.match(html, /date=2026-12-05/);
   assert.match(html, /date=2026-12-19/);
+  assert.match(html, /date=2026-12-20/);
   const dated = await report(new Request(`${origin}/captains?date=2026-12-05`, { headers: { cookie } }));
   const baseshops = await dated.text();
   assert.match(baseshops, /baseshop=AMG/);

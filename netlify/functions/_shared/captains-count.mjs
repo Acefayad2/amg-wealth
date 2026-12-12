@@ -171,9 +171,10 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     if (body === null) return Response.json({ error: 'Payload too large' }, { status: 413 });
     let data;
     try { data = JSON.parse(body); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
-    const formId = data?.amg_captains_form_id ?? data?.form_id;
-    const locationId = data?.amg_captains_location_id ?? data?.location_id ?? data?.location?.id;
-    const contactId = data?.amg_captains_contact_id ?? data?.id;
+    const customData = data?.customData && typeof data.customData === 'object' && !Array.isArray(data.customData) ? data.customData : {};
+    const formId = customData.amg_captains_form_id ?? data?.amg_captains_form_id ?? data?.form_id;
+    const locationId = customData.amg_captains_location_id ?? data?.amg_captains_location_id ?? data?.location_id ?? data?.location?.id;
+    const contactId = customData.amg_captains_contact_id ?? data?.amg_captains_contact_id ?? data?.id;
     if (!data || typeof data !== 'object' || formId !== FORM_ID) return json({ error: 'Unrecognized form submission', field: 'form_id' }, 400);
     if (locationId !== LOCATION_ID) return json({ error: 'Unrecognized form submission', field: 'location_id' }, 400);
     if (typeof contactId !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(contactId)) return json({ error: 'Unrecognized form submission', field: 'id' }, 400);
@@ -181,10 +182,10 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     try {
       const guestName = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);
       const number = phone(data.phone);
-      const suppliedEventDate = data.amg_captains_event_date || data.event_date || data.calendar?.startTime;
+      const suppliedEventDate = customData.amg_captains_event_date || data.amg_captains_event_date || data.event_date || data.calendar?.startTime;
       const selectedEventDate = eventDate(suppliedEventDate);
       if (suppliedEventDate && !selectedEventDate) return json({ error: 'Invalid event date' }, 400);
-      const result = await getStore().setJSON(key, { team: team(data.amg_captains_baseshop ?? data.amg_mds), addedAt: new Date(now()).toISOString(), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      const result = await getStore().setJSON(key, { team: team(customData.amg_captains_baseshop ?? data.amg_captains_baseshop ?? data.amg_mds), addedAt: new Date(now()).toISOString(), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
       return Response.json({ status: result.modified ? 'added' : 'already_counted' }, { headers: { 'cache-control': 'no-store' } });
     } catch {
       return Response.json({ error: 'Guest could not be counted' }, { status: 503 });

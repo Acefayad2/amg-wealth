@@ -1,4 +1,4 @@
-import { eventDate, eventDay, guestKey, isExpired, LOCATION_ID, phone, phoneHash, team } from './captains-count.mjs';
+import { eventDay, isExpired, team } from './captains-count.mjs';
 
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'cache-control': 'private, no-store' } });
 const GUEST_ID = /^guests\/[a-f0-9]{64}$/;
@@ -21,7 +21,7 @@ async function records(store, now) {
   return items;
 }
 
-export function createAdminCaptainsHandler({ authenticate, getStore, upsertContact, sessionSecret, now = () => Date.now() }) {
+export function createAdminCaptainsHandler({ authenticate, getStore, now = () => Date.now() }) {
   return async req => {
     try {
       const admin = await authenticate(req);
@@ -37,22 +37,6 @@ export function createAdminCaptainsHandler({ authenticate, getStore, upsertConta
         if (!guest || isExpired(guest, now())) return json({ error: 'Guest unavailable.' }, 404);
         await store.setJSON(attendanceKey(input.id), { status: input.status, updatedAt: new Date(now()).toISOString(), updatedBy: admin.id });
         return json({ status: input.status });
-      }
-      if (input?.action === 'add_guest') {
-        const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : '';
-        const number = phone(input.phone);
-        const date = eventDate(input.eventDate);
-        const baseshop = team(input.team);
-        if (!name || name.length > 120 || !number || !date || date !== input.eventDate || baseshop === 'UNASSIGNED') return json({ error: 'Enter a name, US phone, event date, and baseshop.' }, 400);
-        if (isExpired({ eventDate: date }, now())) return json({ error: 'The event date is outside the six-month tracker window.' }, 400);
-        if (!upsertContact) return json({ error: 'HighLevel contact connection is unavailable.' }, 503);
-        const contact = await upsertContact({ name, phone: number, eventDate: date, team: baseshop });
-        if (!contact?.id || !/^[A-Za-z0-9_-]{8,100}$/.test(contact.id)) return json({ error: 'HighLevel did not confirm the guest.' }, 502);
-        const formRecord = await store.get(guestKey(contact.id), { type: 'json' });
-        if (formRecord && eventDay(formRecord) === date && !isExpired(formRecord, now())) return json({ status: 'already_tracked', id: guestKey(contact.id) });
-        const key = guestKey(`${contact.id}:${date}`);
-        const created = await store.setJSON(key, { name, team: baseshop, eventDate: date, addedAt: new Date(now()).toISOString(), source: 'communications', ...(sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
-        return json({ status: created.modified ? 'added' : 'already_tracked', id: key }, created.modified ? 201 : 200);
       }
       return json({ error: 'Unknown action.' }, 400);
     } catch (error) {
@@ -75,23 +59,4 @@ export async function purgeExpiredGuests({ getStore, now = () => Date.now() }) {
     deleted += 1;
   }
   return { deleted };
-}
-
-export function createHighLevelContactWriter({ token, fetcher = fetch }) {
-  if (!token) return null;
-  return async ({ name, phone: number, eventDate: date, team: baseshop }) => {
-    const [firstName, ...last] = name.split(' ');
-    const headers = { authorization: `Bearer ${token}`, version: 'v3', 'content-type': 'application/json', accept: 'application/json' };
-    const result = await fetcher('https://services.leadconnectorhq.com/contacts/upsert', {
-      method: 'POST', headers, body: JSON.stringify({ locationId: LOCATION_ID, firstName, lastName: last.join(' '), phone: number }),
-    });
-    if (!result.ok) throw Object.assign(new Error('HighLevel could not save the contact.'), { status: 502 });
-    const contact = (await result.json()).contact;
-    if (!contact?.id) throw Object.assign(new Error('HighLevel did not return a contact ID.'), { status: 502 });
-    const tagged = await fetcher(`https://services.leadconnectorhq.com/contacts/${encodeURIComponent(contact.id)}/tags`, {
-      method: 'POST', headers, body: JSON.stringify({ tags: ['captains guest', `captains ${baseshop.toLowerCase()}`, `captains ${date}`] }),
-    });
-    if (!tagged.ok) throw Object.assign(new Error('HighLevel contact was saved, but its guest tag was not confirmed. Retry safely.'), { status: 502 });
-    return contact;
-  };
 }

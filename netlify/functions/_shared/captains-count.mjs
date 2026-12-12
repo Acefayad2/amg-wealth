@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const FORM_ID = '9uaKMC8UAtKgK94B0fFk';
+export const MANUAL_FORM_ID = 'Dg5V1MfMXLoYHGEvo8WX';
 export const LOCATION_ID = 'AtelQSh1fxukFliTx7sh';
 export const STORE_NAME = 'amg-captains-count-v1';
 const COOKIE_NAME = '__Host-amg_captains';
@@ -192,18 +193,26 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     const formId = customData.amg_captains_form_id ?? data?.amg_captains_form_id ?? data?.form_id;
     const locationId = customData.amg_captains_location_id ?? data?.amg_captains_location_id ?? data?.location_id ?? data?.location?.id;
     const contactId = customData.amg_captains_contact_id ?? data?.amg_captains_contact_id ?? data?.id;
-    if (!data || typeof data !== 'object' || formId !== FORM_ID) return json({ error: 'Unrecognized form submission', field: 'form_id' }, 400);
+    const manual = formId === MANUAL_FORM_ID;
+    if (!data || typeof data !== 'object' || (formId !== FORM_ID && !manual)) return json({ error: 'Unrecognized form submission', field: 'form_id' }, 400);
     if (locationId !== LOCATION_ID) return json({ error: 'Unrecognized form submission', field: 'location_id' }, 400);
     if (typeof contactId !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(contactId)) return json({ error: 'Unrecognized form submission', field: 'id' }, 400);
-    const key = guestKey(contactId);
     try {
       const guestName = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);
       const number = phone(data.phone);
       const suppliedEventDate = customData.amg_captains_event_date || data.amg_captains_event_date || data.event_date || data.calendar?.startTime;
       const selectedEventDate = eventDate(suppliedEventDate);
       if (suppliedEventDate && !selectedEventDate) return json({ error: 'Invalid event date' }, 400);
+      const baseshop = team(customData.amg_captains_baseshop ?? data.amg_captains_baseshop ?? data.amg_mds);
+      if (manual && (!guestName || !number || !selectedEventDate || baseshop === 'UNASSIGNED')) return json({ error: 'Manual guest needs name, phone, workshop date, and baseshop' }, 400);
+      if (manual && isExpired({ eventDate: selectedEventDate }, now())) return json({ error: 'Event date is outside the tracker window' }, 400);
+      const key = guestKey(manual ? `${contactId}:${selectedEventDate}` : contactId);
       const store = getStore();
-      const result = await store.setJSON(key, { team: team(customData.amg_captains_baseshop ?? data.amg_captains_baseshop ?? data.amg_mds), addedAt: new Date(now()).toISOString(), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      if (manual) {
+        const existing = await store.get(guestKey(contactId), { type: 'json' });
+        if (existing && eventDay(existing) === selectedEventDate && !isExpired(existing, now())) return json({ status: 'already_counted' });
+      }
+      const result = await store.setJSON(key, { team: baseshop, addedAt: new Date(now()).toISOString(), ...(manual ? { source: 'manual_form' } : {}), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret && !manual ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
       if (!result.modified && selectedEventDate) {
         const current = await store.get(key, { type: 'json' });
         if (current && current.eventDate !== selectedEventDate) {

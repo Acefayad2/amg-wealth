@@ -1,6 +1,6 @@
 import { getDeployStore, getStore } from '@netlify/blobs';
 import type { Config, Context } from '@netlify/functions';
-import { createAdminCaptainsHandler, createHighLevelContactWriter } from './_shared/captains-admin.mjs';
+import { createAdminCaptainsHandler } from './_shared/captains-admin.mjs';
 import { STORE_NAME } from './_shared/captains-count.mjs';
 import { getInquiryPool } from './_shared/inquiry-db.mjs';
 import { getAuthenticatedUser } from './_shared/supabase.mjs';
@@ -15,8 +15,6 @@ export default async function adminCaptains(req: Request, context: Context) {
       return user;
     },
     getStore: () => context.deploy.context === 'production' ? getStore({ name: STORE_NAME, consistency: 'strong' }) : getDeployStore(STORE_NAME),
-    upsertContact: createHighLevelContactWriter({ token: Netlify.env.get('AMG_HIGHLEVEL_CONTACTS_TOKEN') }),
-    sessionSecret: Netlify.env.get('AMG_SESSION_SECRET'),
   });
   return handler(req);
 }

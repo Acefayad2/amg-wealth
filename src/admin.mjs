@@ -397,7 +397,7 @@ function renderCaptains() {
   $('#captains-summary').textContent = `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} in this month · records kept for six months`;
   $('#captains-list').innerHTML = guests.length ? guests.map(guest => {
     const reply = guest.response === '1' ? { tone: 'confirmed', label: 'Confirmed by text' } : guest.response === '3' ? { tone: 'declined', label: 'Not attending' } : { tone: 'follow-up', label: guest.response === '2' ? 'Needs follow-up · reschedule' : 'Needs follow-up · no reply' };
-    return `<article class="captains-row" data-reply="${reply.tone}"><div><time>${escapeHtml(captainsDate(guest.eventDate))}</time><h2>${escapeHtml(guest.name)}</h2><p>${escapeHtml(guest.team)} baseshop · ${guest.source === 'communications' ? 'Added here' : 'Captains form'} · Text reply: ${reply.label}</p></div><label>Attendance<select data-captains-id="${escapeHtml(guest.id)}" ${captainsState.busyId === guest.id ? 'disabled' : ''}><option value="pending" ${guest.attendance === 'pending' ? 'selected' : ''}>Pending</option><option value="attended" ${guest.attendance === 'attended' ? 'selected' : ''}>Attended</option><option value="no_show" ${guest.attendance === 'no_show' ? 'selected' : ''}>Did not attend</option></select></label></article>`;
+    return `<article class="captains-row" data-reply="${reply.tone}"><div><time>${escapeHtml(captainsDate(guest.eventDate))}</time><h2>${escapeHtml(guest.name)}</h2><p>${escapeHtml(guest.team)} baseshop · ${guest.source === 'manual_form' ? 'Added here · No text sent' : `Captains form · Text reply: ${reply.label}`}</p></div><label>Attendance<select data-captains-id="${escapeHtml(guest.id)}" ${captainsState.busyId === guest.id ? 'disabled' : ''}><option value="pending" ${guest.attendance === 'pending' ? 'selected' : ''}>Pending</option><option value="attended" ${guest.attendance === 'attended' ? 'selected' : ''}>Attended</option><option value="no_show" ${guest.attendance === 'no_show' ? 'selected' : ''}>Did not attend</option></select></label></article>`;
   }).join('') : '<p class="empty">No guests for this month yet.</p>';
   $('#captains-list').setAttribute('aria-busy', String(captainsState.loading));
 }
@@ -1160,23 +1160,6 @@ $('#captains-list').addEventListener('change', async event => {
   } finally {
     captainsState.busyId = null;
     select.disabled = false;
-  }
-});
-$('#captains-add-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector('[type="submit"]');
-  button.disabled = true;
-  $('#captains-add-error').textContent = '';
-  try {
-    const result = await captainsApi({ action: 'add_guest', name: $('#captains-name').value, phone: $('#captains-phone').value, eventDate: $('#captains-date').value, team: $('#captains-baseshop').value });
-    event.currentTarget.reset();
-    captainsState.month = '';
-    await loadCaptains();
-    toast(result.status === 'added' ? 'Guest saved in HighLevel and Captains Tracker.' : 'This HighLevel guest is already tracked.');
-  } catch (error) {
-    $('#captains-add-error').textContent = error.message;
-  } finally {
-    button.disabled = false;
   }
 });
 $("#refresh-inquiries").addEventListener("click", () => loadInquiries(1));

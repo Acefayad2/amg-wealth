@@ -20,20 +20,19 @@ function removes expired tracker guest and attendance records. This retention
 does not delete HighLevel contacts or alter HighLevel's retention settings.
 Existing older records are included in the cleanup when it first runs.
 
-Manual guest entry first upserts the contact in the AMG HighLevel sub-account,
-then adds `captains guest`, baseshop, and event-date tags without replacing any
-existing contact tags. Only after HighLevel confirms those steps is the guest
-added to the private tracker. Manual entry does not send a text or book an
-appointment. Set `AMG_HIGHLEVEL_CONTACTS_TOKEN` to a HighLevel sub-account
-private integration token with `contacts.write`, scoped to the AMG location,
-as a Functions secret on the `amg-wealth` Netlify site. Until that connection
-is configured, manual entry fails closed. Verify in HighLevel that contact
-creation or these tags do not trigger an unrelated outbound workflow before
-enabling manual entry.
+Manual guest entry uses a separate HighLevel form embedded in AMG Communications.
+The form creates or updates the HighLevel contact directly. A separate HighLevel
+workflow, filtered to that form, posts the guest and workshop date to the
+private tracker. It contains no text action, so submitting this form does not
+send the workshop message or book an appointment. The existing Captains System
+form and its Quo workflow remain separate. The manual form is named
+`AMG Manual Captains Guest` (`Dg5V1MfMXLoYHGEvo8WX`). It asks for name,
+phone, `AMG MDs`, and `Captains workshop date`. The dashboard's Refresh button
+loads the newly tracked guest after submission.
 
 The count starts when the form connection is activated. Form submissions count
 unique HighLevel contact IDs, so submitting the same guest again does not
-increase that record's total. Manual entries use the HighLevel contact ID and
+increase that record's total. Manual form entries use the HighLevel contact ID and
 event date, so the same person can be added for a later workshop. The form
 choice in `AMG MDs` is shown as a team breakdown. An absent
 or unrecognized choice is grouped under `UNASSIGNED`. The private count store
@@ -78,7 +77,18 @@ for reply matching; it does not store or display raw phone numbers.
    workflow: the intake adds a new guest or fills the date on the existing one.
    Keep the Quo messaging action in the form workflow only.
 
-5. Test with an isolated fictional contact. The webhook should return
+5. Create a second workflow named `AMG Manual Captains Guest → tracker (no text)`.
+   Filter the Form Submitted trigger to the manual form only. The sole action is
+   a POST webhook to `/api/captains-intake` with the existing
+   `x-amg-captains-secret` header. Set `amg_captains_form_id` to
+   `Dg5V1MfMXLoYHGEvo8WX`, `amg_captains_location_id` to the AMG location ID,
+   `amg_captains_contact_id` to Contact ID, `amg_captains_baseshop` to the
+   contact's `AMG MDs`, and `amg_captains_event_date` to
+   `{{contact.captains_workshop_date}}`. This workflow must contain no Quo,
+   SMS, email, or booking actions. Publish only after the site supports the
+   manual form ID and the form fields are visually verified.
+
+6. Test with an isolated fictional contact. The webhook should return
    `{"status":"added"}` on the first submission and
    `{"status":"already_counted"}` on a repeat, and
    `{"status":"date_updated"}` when the booking date arrives later. Verify the private report

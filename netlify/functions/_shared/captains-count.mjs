@@ -172,9 +172,9 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     let data;
     try { data = JSON.parse(body); } catch { return Response.json({ error: 'Invalid JSON' }, { status: 400 }); }
     const locationId = data?.location_id ?? data?.location?.id;
-    if (!data || typeof data !== 'object' || data.form_id !== FORM_ID || locationId !== LOCATION_ID || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(data.id)) {
-      return Response.json({ error: 'Unrecognized form submission' }, { status: 400 });
-    }
+    if (!data || typeof data !== 'object' || data.form_id !== FORM_ID) return json({ error: 'Unrecognized form submission', field: 'form_id' }, 400);
+    if (locationId !== LOCATION_ID) return json({ error: 'Unrecognized form submission', field: 'location_id' }, 400);
+    if (typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(data.id)) return json({ error: 'Unrecognized form submission', field: 'id' }, 400);
     const key = guestKey(data.id);
     try {
       const guestName = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);

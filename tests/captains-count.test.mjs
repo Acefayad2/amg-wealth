@@ -46,10 +46,10 @@ test('private report hides the count until a valid passcode creates a signed ses
 test('authenticated HighLevel form submissions count unique guests only', async () => {
   assert.equal((await submit(guest('GuestABC123'), 'wrong')).status, 401);
   assert.equal(data.size, 0);
-  assert.equal((await submit({ ...guest('GuestABC123'), form_id: 'other-form' })).status, 400);
-  assert.equal((await submit({ ...guest('GuestABC123'), location_id: 'other-location' })).status, 400);
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), form_id: 'other-form' })).json(), { error: 'Unrecognized form submission', field: 'form_id' });
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), location_id: 'other-location' })).json(), { error: 'Unrecognized form submission', field: 'location_id' });
   assert.equal((await submit({ form_id: FORM_ID, location: { id: 'other-location' }, id: 'GuestABC123' })).status, 400);
-  assert.equal((await submit({ ...guest('GuestABC123'), id: '../../guest' })).status, 400);
+  assert.deepEqual(await (await submit({ ...guest('GuestABC123'), id: '../../guest' })).json(), { error: 'Unrecognized form submission', field: 'id' });
   assert.equal(data.size, 0);
 
   assert.deepEqual(await (await submit({ ...guest('GuestABC123'), amg_mds: 'AMG' })).json(), { status: 'added' });

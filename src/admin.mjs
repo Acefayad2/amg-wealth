@@ -389,7 +389,7 @@ const captainsDate = value => value === 'unknown' ? 'Date pending' : new Intl.Da
 const captainsMonth = value => value === 'unknown' ? 'unknown' : value.slice(0, 7);
 
 function renderCaptains() {
-  const months = [...new Set(captainsState.guests.map(guest => captainsMonth(guest.eventDate)))].sort((a, b) => b.localeCompare(a));
+  const months = [...new Set(captainsState.guests.map(guest => captainsMonth(guest.eventDate)))].sort((a, b) => a === 'unknown' ? 1 : b === 'unknown' ? -1 : b.localeCompare(a));
   if (months.length && !months.includes(captainsState.month)) captainsState.month = months[0];
   $('#captains-month').innerHTML = months.length ? months.map(month => `<option value="${escapeHtml(month)}">${month === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))}</option>`).join('') : '<option value="">No event months yet</option>';
   $('#captains-month').value = captainsState.month;

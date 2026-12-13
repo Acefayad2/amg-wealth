@@ -6,6 +6,35 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+# The signed-in Next.js app is mounted under /workspace. The app's own
+# basePath keeps its navigation and assets on the AMG domain.
+[[redirects]]
+  from = "/workspace"
+  to = "https://amg-app.netlify.app/workspace"
+  status = 200
+  force = true
+  headers = { X-AMG-Public-Origin = "https://anointedmoneygroup.com" }
+
+[[redirects]]
+  from = "/workspace/*"
+  to = "https://amg-app.netlify.app/workspace/:splat"
+  status = 200
+  force = true
+  headers = { X-AMG-Public-Origin = "https://anointedmoneygroup.com" }
+
+# The bundled licensing course uses absolute paths within its own export.
+[[redirects]]
+  from = "/app-course/*"
+  to = "https://amg-app.netlify.app/workspace/app-course/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/course"
+  to = "https://amg-app.netlify.app/workspace/api/course"
+  status = 200
+  force = true
+
 # Send every Agent Portal entry point straight to the live portal.
 [[redirects]]
   from = "/agent-portal"

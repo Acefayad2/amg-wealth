@@ -41,6 +41,7 @@
       <a href="/" class="brand"><img src="/assets/logo-mark.webp" alt="" width="34" height="34"><span>AMG</span></a>
       <nav class="workspace-nav" aria-label="Admin workspace">
         <button type="button" data-admin-view="communications" aria-pressed="true" aria-controls="communications-view">Communications</button>
+        <button type="button" data-admin-view="captains" aria-pressed="false" aria-controls="captains-view">Captains Tracker</button>
         <button type="button" data-admin-view="inquiries" aria-pressed="false" aria-controls="inquiries-view">Inquiries</button>
         <button type="button" data-admin-view="licensing" aria-pressed="false" aria-controls="licensing-view">Licensing</button>
       </nav>
@@ -115,6 +116,14 @@
           <span id="inquiries-page"></span>
           <button id="next-inquiries" class="secondary" type="button">Next</button>
         </nav>
+      </section>
+      <section id="captains-view" aria-labelledby="captains-title" hidden>
+        <header class="topbar"><div><h1 id="captains-title">Captains Tracker</h1><p class="muted">Review workshop guests by month and record who attended.</p></div><button id="refresh-captains" class="secondary" type="button">Refresh</button></header>
+        <div class="captains-toolbar"><label>Event month<select id="captains-month" aria-label="Event month"></select></label><span id="captains-summary" role="status" aria-live="polite"></span></div>
+        <div class="captains-key" aria-label="Text reply color key"><span class="captains-key-confirmed"><i aria-hidden="true"></i>Green: confirmed by text</span><span class="captains-key-follow-up"><i aria-hidden="true"></i>Yellow: needs follow-up</span><span class="captains-key-declined"><i aria-hidden="true"></i>Red: not attending</span></div>
+        <p id="captains-error" class="form-error" role="alert" hidden></p>
+        <div id="captains-list" class="captains-list" aria-busy="false"></div>
+        <section class="captains-add queue-card" aria-labelledby="captains-add-title"><div class="section-heading"><h2 id="captains-add-title">Add a guest</h2></div><p class="captains-add-note">Enter the guest in the AMG HighLevel form below. This saves the contact and workshop date without sending a text. After submitting, select Refresh to see them in the tracker.</p><iframe class="captains-form-frame" title="Add a Captains guest in HighLevel" src="https://api.leadconnectorhq.com/widget/form/Dg5V1MfMXLoYHGEvo8WX" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></section>
       </section>
       <section id="licensing-view" aria-labelledby="licensing-title" hidden>
         <div class="licensing-settings-row"><button id="licensing-settings" class="secondary" type="button">⚙ Settings</button><button id="licensing-learning" class="secondary" type="button" aria-haspopup="dialog">Coursework &amp; mock exams</button></div>

@@ -1,13 +1,40 @@
-# Captains guest count
+# Captains Tracker
 
 The private report is served from `https://anointedmoneygroup.com/captains` by the
 `captains-report` Netlify function. The passcode is checked server-side; the
 browser receives a signed, HTTP-only cookie valid for 12 hours. The report is
 excluded from indexing and uses no shared static data file.
 
-The count starts when the form connection is activated. It counts unique
-HighLevel contact IDs, so submitting the same guest again does not increase
-the total. The form choice in `AMG MDs` is shown as a team breakdown. An absent
+AMG Communications has a **Captains Tracker** sidebar view for CRM admins. It
+groups guests by workshop month, allows an admin to mark attendance as pending,
+attended, or did not attend, and adds a guest manually. Attendance is separate
+from the Quo text reply. On both tracker views, translucent green means a guest
+replied `1` to confirm, red means they replied `3` that they will not attend,
+and yellow means follow-up is needed after reply `2` or no reply. The visible
+labels and key explain the colors. An admin's attendance choice is shown
+separately and does not change the reply color.
+
+The tracker shows guests for six calendar months after their workshop date.
+Guests without an event date use their registration date. A daily scheduled
+function removes expired tracker guest and attendance records. This retention
+does not delete HighLevel contacts or alter HighLevel's retention settings.
+Existing older records are included in the cleanup when it first runs.
+
+Manual guest entry uses a separate HighLevel form embedded in AMG Communications.
+The form creates or updates the HighLevel contact directly. A separate HighLevel
+workflow, filtered to that form, posts the guest and workshop date to the
+private tracker. It contains no text action, so submitting this form does not
+send the workshop message or book an appointment. The existing Captains System
+form and its Quo workflow remain separate. The manual form is named
+`AMG Manual Captains Guest` (`Dg5V1MfMXLoYHGEvo8WX`). It asks for name,
+phone, `AMG MDs`, and `Captains workshop date`. The dashboard's Refresh button
+loads the newly tracked guest after submission.
+
+The count starts when the form connection is activated. Form submissions count
+unique HighLevel contact IDs, so submitting the same guest again does not
+increase that record's total. Manual form entries use the HighLevel contact ID and
+event date, so the same person can be added for a later workshop. The form
+choice in `AMG MDs` is shown as a team breakdown. An absent
 or unrecognized choice is grouped under `UNASSIGNED`. The private count store
 keeps guest names when supplied by HighLevel and a keyed digest of phone numbers
 for reply matching; it does not store or display raw phone numbers.
@@ -50,7 +77,18 @@ for reply matching; it does not store or display raw phone numbers.
    workflow: the intake adds a new guest or fills the date on the existing one.
    Keep the Quo messaging action in the form workflow only.
 
-5. Test with an isolated fictional contact. The webhook should return
+5. Create a second workflow named `AMG Manual Captains Guest → tracker (no text)`.
+   Filter the Form Submitted trigger to the manual form only. The sole action is
+   a POST webhook to `/api/captains-intake` with the existing
+   `x-amg-captains-secret` header. Set `amg_captains_form_id` to
+   `Dg5V1MfMXLoYHGEvo8WX`, `amg_captains_location_id` to the AMG location ID,
+   `amg_captains_contact_id` to Contact ID, `amg_captains_baseshop` to the
+   contact's `AMG MDs`, and `amg_captains_event_date` to
+   `{{contact.captains_workshop_date}}`. This workflow must contain no Quo,
+   SMS, email, or booking actions. Publish only after the site supports the
+   manual form ID and the form fields are visually verified.
+
+6. Test with an isolated fictional contact. The webhook should return
    `{"status":"added"}` on the first submission and
    `{"status":"already_counted"}` on a repeat, and
    `{"status":"date_updated"}` when the booking date arrives later. Verify the private report
@@ -61,9 +99,10 @@ The private page groups guests by workshop/appointment date, then by the form's
 explicit form `event_date`. The December 5, 2026 fallback applies only to
 legacy count-only submissions received by that day. Later submissions without
 an appointment or form date appear under "Event date pending". Each
-baseshop opens a guest list. Status badges show green for reply 1 (confirmed),
-red for reply 2 (rescheduled), yellow for no reply, and gray for reply 3
-(not attending). Booking date/time appears on each guest row when available.
+baseshop opens a guest list. Each row is shaded by text reply: reply 1
+(confirmed), reply 2 (needs follow-up to reschedule), reply 3 (not attending),
+or no reply (needs follow-up). Admin-controlled attendance appears separately.
+Booking date/time appears when available.
 
 The form webhook receives `first_name`, `last_name`, and `phone` from the
 standard HighLevel contact payload. The server

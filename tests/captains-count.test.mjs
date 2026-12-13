@@ -74,7 +74,8 @@ test('authenticated HighLevel form submissions count unique guests only', async 
   const cookie = sessionCookie('server-session-secret', now);
   const page = await report(new Request(`${origin}/captains`, { headers: { cookie } }));
   const html = await page.text();
-  assert.match(html, /aria-label="5 guests"/);
+  assert.match(html, /<title>Captains Tracker · AMG<\/title>/);
+  assert.match(html, /<strong>5<\/strong><span>guests tracked<\/span>/);
   assert.match(html, /date=2026-12-05/);
   assert.match(html, /date=2026-12-19/);
   assert.match(html, /date=2026-12-20/);

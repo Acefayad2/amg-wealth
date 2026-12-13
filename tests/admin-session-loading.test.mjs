@@ -10,14 +10,14 @@ const end = source.indexOf("\nfunction render()", start);
 assert.ok(start >= 0 && end > start, "session-loading production functions must be present");
 const profileStart = source.indexOf("function renderAccountProfile(");
 const profileEnd = source.indexOf("\nconst inquiryState", profileStart);
-const production = `let authClient=this.authClient;let startupBusy=false;let accountUserId=null;const $=this.lookup;const load=this.load;const initials=(name)=>name.split(/\\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase();${source.slice(profileStart, profileEnd)}${source.slice(start, end)}\nthis.verifyAdminSession=verifyAdminSession;this.showLogin=showLogin;`;
+const production = `let authClient=this.authClient;let startupBusy=false;let accountUserId=null;const captainsState={guests:[],month:""};const $=this.lookup;const load=this.load;const initials=(name)=>name.split(/\\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase();${source.slice(profileStart, profileEnd)}${source.slice(start, end)}\nthis.verifyAdminSession=verifyAdminSession;this.showLogin=showLogin;`;
 
 function setup({ user = { id: "admin" }, profile = null, profileResult = null, authError = null, loadImpl = async () => {} } = {}) {
   let signOutCalls = 0;
   const fields = Object.fromEntries([
     "#startup-view", "#auth-view", "#app", "#startup-title", "#startup-status",
-    "#startup-error-actions", "#login-error", "#account-profile", "#account-name", "#account-email", "#account-avatar",
-  ].map((selector) => [selector, { hidden: selector !== "#startup-view", textContent: "" }]));
+    "#startup-error-actions", "#login-error", "#account-profile", "#account-name", "#account-email", "#account-avatar", "#captains-list",
+  ].map((selector) => [selector, { hidden: selector !== "#startup-view", textContent: "", replaceChildren() { this.textContent = ""; } }]));
   const context = {
     authClient: { from: () => ({ select: () => {
       const query = { eq: (field, id) => {

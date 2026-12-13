@@ -1,13 +1,13 @@
 # AMG domain map
 
-Public AMG links should use `https://anointedmoneygroup.com` and its paths. This repo owns the main website, `/admin/`, `/captains/`, `/phone-zone/`, `/practice/`, and the app information and verification pages under `/app/`.
+Public AMG links should use `https://anointedmoneygroup.com` and its paths. This repo owns the main website, `/admin/`, `/captains/`, `/phone-zone/`, `/practice/`, and the app information and support pages under `/app/`.
 
 | Surface | Current public address | Status |
 | --- | --- | --- |
 | Main website and AMG Communications | `https://anointedmoneygroup.com/` | Canonical |
 | Netlify fallback for the main website | `https://anointedmoneygroup.netlify.app/` | Live fallback; use only when the custom domain is unavailable |
 | Captains Tracker | `https://anointedmoneygroup.com/captains/` | Canonical |
-| App information, support, privacy, verification | `https://anointedmoneygroup.com/app/` | Canonical |
+| App information, support, privacy | `https://anointedmoneygroup.com/app/` | Canonical |
 | Agent portal and guest form | `https://agents.anointedmoneygroup.com/` | Existing AMG subdomain; separate HighLevel service |
 | iPhone and browser app | `https://amg-app.netlify.app/` | Migration required: the TestFlight shell loads this origin; `/app/` currently serves a different page |
 | Old matchup and exam sites | Netlify site URLs | Already redirect to main-domain routes; retain redirects for existing links |

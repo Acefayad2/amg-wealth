@@ -62,9 +62,12 @@ function showBoard(data) {
   }
   for (const [index, entry] of data.leaderboard.entries()) {
     const row = text('div', '', 'ranking-row');
-    for (const value of [index + 1, entry.name, entry.calls, entry.appointments, entry.guests]) {
-      row.append(text('span', value));
-    }
+    row.append(text('span', index + 1));
+    const agent = text('div', '', 'agent-cell');
+    agent.append(text('span', entry.name, 'agent-name'));
+    agent.append(text('small', entry.baseshop || 'No base', 'baseshop-label'));
+    row.append(agent);
+    for (const value of [entry.calls, entry.appointments, entry.guests]) row.append(text('span', value));
     ranking.append(row);
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { embeddedInAmg, notifyAmg } from "@/lib/app-embed";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { appointmentDateKey, validateAnswer } from "@/lib/agent-flow";
 
@@ -103,6 +104,21 @@ export function AgentPortal() {
   const matchBusyRef = useRef(false);
   const bookingBusyRef = useRef(false);
   const bookingIdRef = useRef("");
+
+  useEffect(() => {
+    if (!embeddedInAmg()) return;
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== "AMG_MATCHUP_CONTEXT") return;
+      const agent = event.data.agent;
+      const client = event.data.client;
+      const value = (field: unknown) => typeof field === "string" ? field.slice(0, 200) : "";
+      if (agent) { setAgentName(value(agent.name)); setAgentEmail(value(agent.email)); setAgentPhone(value(agent.phone)); setAgentSmsConsent(false); }
+      if (client) { setClientName(value(client.name)); setClientEmail(value(client.email)); setClientPhone(value(client.phone)); setClientSmsConsent(false); }
+    };
+    window.addEventListener("message", receive);
+    notifyAmg({ type: "AMG_MATCHUP_READY" });
+    return () => window.removeEventListener("message", receive);
+  }, []);
 
   useEffect(() => {
     setDate(appointmentDateKey(1));
@@ -264,6 +280,11 @@ export function AgentPortal() {
       setSmsStatus(result.smsStatus === "consent_saved" || result.smsStatus === "unchanged" || result.smsStatus === "unavailable" ? result.smsStatus : agentSmsConsent || clientSmsConsent ? "unavailable" : "not_requested");
       setBookingUncertain(false);
       setAppointmentStatus(result.appointmentStatus === "confirmed" || result.appointmentStatus === "pending" ? result.appointmentStatus : "saved");
+      notifyAmg({ type: "AMG_MATCHUP_SAVED", receipt: {
+        reference: bookingIdRef.current, appointmentId: result.appointmentId,
+        trainer: selectedTrainer.name, date, time: selectedSlot, focus: appointmentType,
+        status: result.appointmentStatus === "confirmed" ? "confirmed" : "pending", emailStatus: "not_requested",
+      } });
       setBooked(true);
     } catch (error) {
       setBookingUncertain(!definitiveRejection);

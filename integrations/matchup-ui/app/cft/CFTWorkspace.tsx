@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { embeddedInAmg, notifyAmg } from "@/lib/app-embed";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import { supabase, calendarAuthorizationClient } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 import AccountBadge from "../AccountBadge";
 import { useAccountProfile } from "@/lib/use-account-profile";
@@ -187,6 +188,8 @@ export default function CFTWorkspace() {
 
   useEffect(() => {
     let mounted = true;
+    const expectedUser = new URLSearchParams(window.location.search).get("amg_calendar_user");
+    if (expectedUser && /^[0-9a-f-]{36}$/i.test(expectedUser)) sessionStorage.setItem(calendarConnectUserKey, expectedUser);
     const callbackMessage = calendarCallbackError(window.location.search, window.location.hash);
     if (callbackMessage) {
       setCalendarCallbackMessage(callbackMessage);
@@ -395,8 +398,20 @@ export default function CFTWorkspace() {
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError || !data.user) throw new Error("Your trainer login has expired. Sign in again.");
       sessionStorage.setItem(calendarConnectUserKey, data.user.id);
-      const { error: calendarError } = await authorizeGoogleCalendar(supabase.auth, data.user, window.location.origin);
-      if (calendarError) throw calendarError;
+      const embedded = embeddedInAmg();
+      const calendarClient = embedded ? calendarAuthorizationClient() : supabase;
+      if (embedded) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) throw new Error("Sign in again to connect Google Calendar.");
+        const { error: sessionError } = await calendarClient.auth.setSession({ access_token: sessionData.session.access_token, refresh_token: sessionData.session.refresh_token });
+        if (sessionError) throw sessionError;
+      }
+      const authorization = await authorizeGoogleCalendar(calendarClient.auth, data.user, window.location.origin, embedded ? { expectedUserId: data.user.id } : undefined);
+      if (authorization.error) throw authorization.error;
+      if (embedded && authorization.data?.url) {
+        notifyAmg({ type: "AMG_MATCHUP_OPEN_AUTH", url: authorization.data.url });
+        setCalendarMessage("Complete the Google connection in the secure browser, then return to AMG.");
+      }
     } catch {
       sessionStorage.removeItem(calendarConnectUserKey);
       setCalendarMessage("We couldn’t open Google Calendar. Please try again.");

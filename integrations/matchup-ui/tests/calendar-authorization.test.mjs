@@ -36,3 +36,13 @@ test('OAuth callback failures are shown and successful token callbacks are not m
   assert.match(calendarCallbackError('', '#error=server_error&error_description=Some+provider+failure'), /couldn’t be connected/);
   assert.equal(calendarCallbackError('', '#access_token=example&provider_refresh_token=example'), '');
 });
+
+test('embedded calendar authorization never navigates Google inside the frame and keeps the expected account', async () => {
+  const { calls, auth } = authRecorder();
+  await authorizeGoogleCalendar(auth, { identities: [{provider:'google'}] }, 'https://amg-app.netlify.app', {expectedUserId:'00000000-0000-4000-8000-000000000001'});
+  assert.equal(calls[0].request.options.skipBrowserRedirect, true);
+  const callback = new URL(calls[0].request.options.redirectTo);
+  assert.equal(callback.origin, 'https://anointedmoneygroup.com');
+  assert.equal(callback.pathname, '/matchups/cft/');
+  assert.equal(callback.searchParams.get('amg_calendar_user'), '00000000-0000-4000-8000-000000000001');
+});

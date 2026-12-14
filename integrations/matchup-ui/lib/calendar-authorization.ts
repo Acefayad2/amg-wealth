@@ -2,12 +2,13 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 export const calendarConnectUserKey = "amg-calendar-connect-user";
 
-export function authorizeGoogleCalendar(auth: Pick<SupabaseClient["auth"], "signInWithOAuth" | "linkIdentity">, user: Pick<User, "identities">, origin: string) {
+export function authorizeGoogleCalendar(auth: Pick<SupabaseClient["auth"], "signInWithOAuth" | "linkIdentity">, user: Pick<User, "identities">, origin: string, embedded?: { expectedUserId: string }) {
   const linkedGoogle = user.identities?.find((identity) => identity.provider === "google");
   const request = {
     provider: "google" as const,
     options: {
-      redirectTo: new URL("/matchups/cft/", origin).href,
+      redirectTo: embedded ? `https://anointedmoneygroup.com/matchups/cft/?amg_calendar_user=${encodeURIComponent(embedded.expectedUserId)}` : new URL("/matchups/cft/", origin).href,
+      ...(embedded ? { skipBrowserRedirect: true } : {}),
       scopes: "openid email profile https://www.googleapis.com/auth/calendar.events.freebusy https://www.googleapis.com/auth/calendar.events.owned",
       queryParams: { access_type: "offline", prompt: "consent", ...(linkedGoogle?.identity_data?.email ? { login_hint: String(linkedGoogle.identity_data.email) } : {}) },
     },

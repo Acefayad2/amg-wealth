@@ -4,6 +4,8 @@ import { createAdminCaptainsHandler } from './_shared/captains-admin.mjs';
 import { STORE_NAME } from './_shared/captains-count.mjs';
 import { getInquiryPool } from './_shared/inquiry-db.mjs';
 import { getAuthenticatedUser } from './_shared/supabase.mjs';
+import { createCaptainsSync } from './_shared/captains-sync.mjs';
+import { quoRequest } from '../../integrations/quo-rate-limit.mjs';
 
 export default async function adminCaptains(req: Request, context: Context) {
   const handler = createAdminCaptainsHandler({
@@ -15,6 +17,13 @@ export default async function adminCaptains(req: Request, context: Context) {
       return user;
     },
     getStore: () => context.deploy.context === 'production' ? getStore({ name: STORE_NAME, consistency: 'strong' }) : getDeployStore(STORE_NAME),
+    syncReplies: context.deploy.context === 'production' ? createCaptainsSync({
+      apiKey: Netlify.env.get('QUO_API_KEY'),
+      phoneNumberId: Netlify.env.get('QUO_PHONE_NUMBER_ID'),
+      fromNumber: Netlify.env.get('QUO_FROM_NUMBER'),
+      sessionSecret: Netlify.env.get('AMG_SESSION_SECRET'),
+      request: quoRequest,
+    }) : undefined,
   });
   return handler(req);
 }

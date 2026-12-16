@@ -109,6 +109,7 @@ export const isExpired = (record, now = Date.now()) => {
 const dayLabel = value => value === 'unknown' ? 'Event date pending' : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'full' }).format(new Date(`${value}T12:00:00Z`));
 const captainsLink = (date, baseshop) => `/captains?${new URLSearchParams({ date, ...(baseshop ? { baseshop } : {}) })}`;
 const responseStatus = guest => {
+  if (guest.smsOptedOut) return { label: 'Texting opted out', className: 'follow-up' };
   if (guest.response?.choice === '1') return { label: 'Confirmed', className: 'confirmed' };
   if (guest.response?.choice === '2') return { label: 'Needs follow-up · reschedule', className: 'follow-up' };
   if (guest.response?.choice === '3') return { label: 'Not attending', className: 'declined' };
@@ -141,7 +142,7 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         for (let index = 0; index < records.length; index++) {
           const record = records[index];
           if (!record || isExpired(record, now())) continue;
-          guests.push({ name: record.name, team: team(record.team), day: eventDay(record), booking: record.booking, response: record.response, attendance: attendance[index]?.status });
+          guests.push({ name: record.name, team: team(record.team), day: eventDay(record), booking: record.booking, response: record.response, smsOptedOut: record.smsOptedOut, attendance: attendance[index]?.status });
         }
       }
       const selectedDay = new URL(req.url).searchParams.get('date');
@@ -171,7 +172,8 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         const status = responseStatus(guest);
         const attendance = guest.attendance === 'attended' ? 'Attended' : guest.attendance === 'no_show' ? 'Did not attend' : 'Attendance pending';
         const booking = guest.booking ? `${escapeHtml(guest.booking.date)} ${escapeHtml(guest.booking.time)} · ` : '';
-        return `<li class="reply-${status.className}"><span><strong>${escapeHtml(guest.name || 'Guest name pending')}</strong><small>${booking}${attendance}</small></span><span class="status status-${status.className}">${status.label}</span></li>`;
+        const venue = guest.booking?.source === 'quo_sync' && guest.booking?.venue ? `<small>${escapeHtml(guest.booking.venue)}</small>` : '';
+        return `<li class="reply-${status.className}"><span><strong>${escapeHtml(guest.name || 'Guest name pending')}</strong><small>${booking}${attendance}</small>${venue}</span><span class="status status-${status.className}">${status.label}</span></li>`;
       }).join('');
       return response(`${header}<a class="crumb" href="${captainsLink(selectedDay)}">← ${dateHeading}</a><h2>${escapeHtml(selectedTeam)} · ${teamGuests.length} ${teamGuests.length === 1 ? 'guest' : 'guests'}</h2><div class="response-key" aria-label="Text reply color key"><span class="key-confirmed"><i aria-hidden="true"></i>Green: confirmed by text</span><span class="key-follow-up"><i aria-hidden="true"></i>Yellow: needs follow-up</span><span class="key-declined"><i aria-hidden="true"></i>Red: not attending</span></div><ul class="guest-list">${rows}</ul><p class="note">Colors show text replies. Attendance is recorded separately in AMG Communications.</p>`);
     } catch {

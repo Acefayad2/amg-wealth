@@ -1,3 +1,4 @@
+import { captainsDate, captainsRow } from "../admin/captains-view.mjs";
 import { easternDay, addDays, mondayOf, examTimeLabel } from "../admin/licensing-calendar.mjs";
 import { licensingReminderLinks, licensingGroupTextLink } from "../admin/licensing-reminders.mjs";
 import { learnerProgressCard } from "../admin/licensing-learning.mjs";
@@ -27,7 +28,7 @@ const inquiryState = { records: [], total: 0, page: 1, pageSize: 25, loading: fa
 let licensingDeletePerson = null;
 const licensingState = { people: [], learners: [], total: 0, tracked: 0, unlicensed: 0, licensed: 0, eoCompleted: 0, appointed: 0, followUpsDue: 0, category: "all", page: 1, pageSize: 25, query: "", status: "", loading: false, error: "", requestId: 0, controller: null, preview: false };
 const learningProgressState = { learners: [], total: 0, page: 1, pageSize: 25, loading: false, error: "", requestId: 0, controller: null };
-const captainsState = { guests: [], month: "", loading: false, busyId: null };
+const captainsState = { guests: [], month: "", date: "", loading: false, syncing: false, busyId: null, requestId: 0, controller: null };
 let learningProgressTimer = null;
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 const initials = (name) => String(name || "?").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
@@ -44,6 +45,7 @@ async function api(body) {
     method: body ? "POST" : "GET",
     headers: { ...(body ? { "content-type": "application/json" } : {}), authorization: `Bearer ${token}` },
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "The CRM request failed.");
@@ -371,7 +373,7 @@ function showAdminView(view) {
   if (captains) void loadCaptains();
 }
 
-async function captainsApi(body) {
+async function captainsApi(body, signal) {
   const { data, error } = await authClient.auth.getSession();
   if (error) throw error;
   if (!data.session?.access_token) throw new Error("Sign in required.");
@@ -379,13 +381,13 @@ async function captainsApi(body) {
     method: body ? 'POST' : 'GET',
     headers: { authorization: `Bearer ${data.session.access_token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || 'Captains data could not be loaded.');
   return payload;
 }
 
-const captainsDate = value => value === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
 const captainsMonth = value => value === 'unknown' ? 'unknown' : value.slice(0, 7);
 
 function renderCaptains() {
@@ -393,29 +395,72 @@ function renderCaptains() {
   if (months.length && !months.includes(captainsState.month)) captainsState.month = months[0];
   $('#captains-month').innerHTML = months.length ? months.map(month => `<option value="${escapeHtml(month)}">${month === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))}</option>`).join('') : '<option value="">No event months yet</option>';
   $('#captains-month').value = captainsState.month;
-  const guests = captainsState.guests.filter(guest => captainsMonth(guest.eventDate) === captainsState.month);
-  $('#captains-summary').textContent = `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} in this month · records kept for six months`;
-  $('#captains-list').innerHTML = guests.length ? guests.map(guest => {
-    const reply = guest.response === '1' ? { tone: 'confirmed', label: 'Confirmed by text' } : guest.response === '3' ? { tone: 'declined', label: 'Not attending' } : { tone: 'follow-up', label: guest.response === '2' ? 'Needs follow-up · reschedule' : 'Needs follow-up · no reply' };
-    return `<article class="captains-row" data-reply="${reply.tone}"><div><time>${escapeHtml(captainsDate(guest.eventDate))}</time><h2>${escapeHtml(guest.name)}</h2><p>${escapeHtml(guest.team)} baseshop · ${guest.source === 'manual_form' ? 'Added here · No text sent' : `Captains form · Text reply: ${reply.label}`}</p></div><label>Attendance<select data-captains-id="${escapeHtml(guest.id)}" ${captainsState.busyId === guest.id ? 'disabled' : ''}><option value="pending" ${guest.attendance === 'pending' ? 'selected' : ''}>Pending</option><option value="attended" ${guest.attendance === 'attended' ? 'selected' : ''}>Attended</option><option value="no_show" ${guest.attendance === 'no_show' ? 'selected' : ''}>Did not attend</option></select></label></article>`;
-  }).join('') : '<p class="empty">No guests for this month yet.</p>';
-  $('#captains-list').setAttribute('aria-busy', String(captainsState.loading));
+  const monthly = captainsState.guests.filter(guest => captainsMonth(guest.eventDate) === captainsState.month);
+  const days = [...new Set(monthly.map(guest => guest.eventDate))].sort();
+  if (!days.includes(captainsState.date)) captainsState.date = days.includes('2026-12-19') ? '2026-12-19' : days[0] || '';
+  $('#captains-date').innerHTML = days.length ? days.map(day => `<option value="${escapeHtml(day)}">${escapeHtml(captainsDate(day))}</option>`).join('') : '<option value="">No event dates yet</option>';
+  $('#captains-date').value = captainsState.date;
+  $('#captains-date').disabled = captainsState.loading || captainsState.syncing;
+  $('#captains-month').disabled = captainsState.loading || captainsState.syncing;
+  $('#sync-captains').disabled = captainsState.syncing || captainsState.loading || !captainsState.date || captainsState.date === 'unknown';
+  const guests = monthly.filter(guest => guest.eventDate === captainsState.date);
+  $('#captains-summary').textContent = `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} for this event · records kept for six months`;
+  $('#captains-list').innerHTML = guests.length ? guests.map(guest => captainsRow(guest, captainsState.busyId)).join('') : '<p class="empty">No guests for this event yet.</p>';
+  $('#captains-list').setAttribute('aria-busy', String(captainsState.loading || captainsState.syncing));
 }
 
-async function loadCaptains() {
-  if (captainsState.loading) return;
+async function loadCaptains(syncAfter = false) {
+  if (captainsState.loading || captainsState.syncing) return;
   captainsState.loading = true;
+  const requestId = ++captainsState.requestId;
+  const owner = accountUserId;
+  const controller = new AbortController();
+  captainsState.controller = controller;
   $('#captains-error').hidden = true;
   $('#captains-list').setAttribute('aria-busy', 'true');
   try {
-    captainsState.guests = (await captainsApi()).guests || [];
+    const payload = await captainsApi(undefined, controller.signal);
+    if (owner !== accountUserId || requestId !== captainsState.requestId) return;
+    captainsState.guests = payload.guests || [];
     renderCaptains();
   } catch (error) {
+    if (controller.signal.aborted || owner !== accountUserId || requestId !== captainsState.requestId) return;
     $('#captains-error').textContent = error.message;
     $('#captains-error').hidden = false;
   } finally {
-    captainsState.loading = false;
-    $('#captains-list').setAttribute('aria-busy', 'false');
+    if (requestId === captainsState.requestId) {
+      captainsState.loading = false;
+      renderCaptains();
+    }
+  }
+  if (syncAfter && owner === accountUserId && requestId === captainsState.requestId) await syncCaptains();
+}
+
+async function syncCaptains() {
+  if (captainsState.loading || captainsState.syncing || !captainsState.date || captainsState.date === 'unknown') return;
+  const eventDate = captainsState.date;
+  const owner = accountUserId;
+  const requestId = ++captainsState.requestId;
+  const controller = new AbortController();
+  captainsState.controller = controller;
+  captainsState.syncing = true;
+  $('#captains-sync-status').textContent = `Checking Quo replies for ${captainsDate(eventDate)}…`;
+  $('#captains-error').hidden = true;
+  renderCaptains();
+  try {
+    const payload = await captainsApi({ action: 'sync_replies', eventDate }, controller.signal);
+    if (owner !== accountUserId || requestId !== captainsState.requestId) return;
+    captainsState.guests = payload.guests || [];
+    const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(payload.sync.checkedAt));
+    $('#captains-sync-status').textContent = `Checked ${captainsDate(eventDate)} at ${time} · ${payload.sync.matched} matched guest records${payload.sync.conflicts ? ` · ${payload.sync.conflicts} records changed during sync; refresh to check them` : ''}. No texts sent.`;
+    renderCaptains();
+  } catch (error) {
+    if (controller.signal.aborted || owner !== accountUserId || requestId !== captainsState.requestId) return;
+    $('#captains-sync-status').textContent = 'Replies could not be verified. Previously saved replies are still shown.';
+    $('#captains-error').textContent = error.message;
+    $('#captains-error').hidden = false;
+  } finally {
+    if (requestId === captainsState.requestId) { captainsState.syncing = false; renderCaptains(); }
   }
 }
 
@@ -439,8 +484,14 @@ function showStartupError(message) {
 
 function showLogin(message = "") {
   renderAccountProfile(null);
+  captainsState.controller?.abort();
+  captainsState.requestId++;
   captainsState.guests = [];
   captainsState.month = '';
+  captainsState.date = '';
+  captainsState.loading = false;
+  captainsState.syncing = false;
+  $('#captains-sync-status').textContent = '';
   $('#captains-list').replaceChildren();
   $("#startup-view").hidden = true;
   $("#app").hidden = true;
@@ -1138,8 +1189,13 @@ $("#sign-out").addEventListener("click", async () => {
 $("#startup-retry").addEventListener("click", () => authClient ? verifyAdminSession() : init());
 $("#startup-sign-in").addEventListener("click", () => showLogin());
 document.querySelectorAll("[data-admin-view]").forEach((button) => button.addEventListener("click", () => showAdminView(button.dataset.adminView)));
-$('#refresh-captains').addEventListener('click', () => loadCaptains());
-$('#captains-month').addEventListener('change', event => { captainsState.month = event.target.value; renderCaptains(); });
+$('#refresh-captains').addEventListener('click', () => loadCaptains(true));
+$('#sync-captains').addEventListener('click', () => syncCaptains());
+$('#captains-date').addEventListener('change', event => { captainsState.date = event.target.value; $('#captains-sync-status').textContent = ''; renderCaptains(); });
+setInterval(() => {
+  if (accountUserId && document.visibilityState === 'visible' && !$('#captains-view').hidden) void syncCaptains();
+}, 60000);
+$('#captains-month').addEventListener('change', event => { captainsState.month = event.target.value; $('#captains-sync-status').textContent = ''; renderCaptains(); });
 $('#captains-list').addEventListener('change', async event => {
   const select = event.target.closest('[data-captains-id]');
   if (!select || captainsState.busyId) return;

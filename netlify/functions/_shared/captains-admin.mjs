@@ -14,14 +14,14 @@ async function records(store, now) {
     for (let index = 0; index < page.length; index++) {
       const guest = guests[index];
       if (!guest || isExpired(guest, now)) continue;
-      items.push({ id: page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), eventDate: eventDay(guest), response: guest.response?.choice || null, attendance: attendance[index]?.status || 'pending', source: guest.source || 'form' });
+      items.push({ id: page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), eventDate: eventDay(guest), response: guest.response?.choice || null, responseAt: guest.response?.receivedAt || null, smsOptedOut: guest.smsOptedOut === true, attendance: attendance[index]?.status || 'pending', source: guest.source || 'form', invitation: guest.booking?.source === 'quo_sync' ? { body: guest.booking.body, venue: guest.booking.venue, time: guest.booking.time, status: guest.booking.status, sentAt: guest.booking.sentAt } : null });
     }
   }
   items.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || a.name.localeCompare(b.name));
   return items;
 }
 
-export function createAdminCaptainsHandler({ authenticate, getStore, now = () => Date.now() }) {
+export function createAdminCaptainsHandler({ authenticate, getStore, syncReplies, now = () => Date.now() }) {
   return async req => {
     try {
       const admin = await authenticate(req);
@@ -31,6 +31,15 @@ export function createAdminCaptainsHandler({ authenticate, getStore, now = () =>
       const length = Number(req.headers.get('content-length'));
       if (length > 4096) return json({ error: 'Request too large.' }, 413);
       const input = await req.json();
+      if (input?.action === 'sync_replies') {
+        if (!syncReplies) return json({ error: 'Reply sync is available on the live AMG portal only.' }, 503);
+        try {
+          const sync = await syncReplies({ store, eventDate: input.eventDate });
+          return json({ sync, guests: await records(store, now()) });
+        } catch (error) {
+          return json({ error: error.message || 'Quo replies could not be verified. Existing replies were kept.' }, error.status === 400 ? 400 : 503);
+        }
+      }
       if (input?.action === 'set_attendance') {
         if (!GUEST_ID.test(input.id || '') || !['pending', 'attended', 'no_show'].includes(input.status)) return json({ error: 'Invalid attendance update.' }, 400);
         const guest = await store.get(input.id, { type: 'json' });

@@ -151,3 +151,10 @@
 .captains-invitation .captains-message{white-space:pre-line;background:#fff;padding:14px;border:1px solid #cad8cc;border-radius:10px;line-height:1.6}
 .captains-sync-status{color:#52645a;font-size:14px;line-height:1.55;margin:12px 0}
 .captains-toolbar{flex-wrap:wrap}
+.captains-auto-notice{margin:0 0 14px;color:var(--green);font-size:14px;line-height:1.6}
+.captains-troubleshooting{margin:0 0 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 16px}
+.captains-troubleshooting summary{min-height:44px;align-content:center;cursor:pointer;color:var(--green);font-size:13px;font-weight:700}
+.captains-troubleshooting summary:focus-visible{outline:3px solid rgba(198,162,71,.35);outline-offset:2px}
+.captains-troubleshooting>p{max-width:64ch;color:#52645a;font-size:13px;line-height:1.6;margin:0 0 12px}
+.captains-troubleshooting>button{margin-bottom:14px}
+.captains-troubleshooting>.captains-sync-status:empty{display:none}

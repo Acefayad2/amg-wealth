@@ -142,3 +142,38 @@ test('per-BOM ranking links preserve the chosen baseshop guest filter', async ()
   const html = await renderBoard(guests, new URLSearchParams('month=2026-12&bom=2026-12-19&team=ACE'), now).text();
   assert.match(html, /rank=attended&amp;team=ACE#event-guests/);
 });
+
+test('monthly top inviters and actual attendance leaders stay independent of event, filter and selected ranking', () => {
+  const rows=[];
+  for(const [shop,count,attended] of [['AMG',5,1],['ACE',4,3],['CWG',3,3],['LWW',3,0],['SFG',1,0]])
+    for(let i=0;i<count;i++)rows.push(visit(`${shop}-${i}`,shop,i%2?'2026-12-17':'2026-12-19',{attendance:i<attended?'attended':'pending',response:'1'}));
+  rows.push(visit('same-event-duplicate','SFG','2026-11-19',{attendance:'attended'}));
+  const params=new URLSearchParams('month=2026-12&bom=2026-12-19&team=SFG&rank=attended');
+  const m=boardModel(rows,params,now);
+  assert.deepEqual(m.monthHighlights.inviters.map(r=>[r.name,r.invited,r.rank]),[['AMG',5,1],['ACE',4,2],['CWG',3,3],['LWW',3,3]]);
+  assert.deepEqual(m.monthHighlights.attendanceLeaders.map(r=>[r.name,r.attended]),[['ACE',3],['CWG',3]]);
+  assert.equal(m.monthTotals.confirmed,16);assert.equal(m.monthTotals.attended,7);
+  assert.deepEqual(m.monthHighlights,boardModel(rows,new URLSearchParams('month=2026-12'),now).monthHighlights);
+});
+
+test('monthly highlights handle empty months and never award attendance for confirmations or unassigned credit', async () => {
+  const onlyConfirmed=[visit('one','AMG','2026-12-19',{response:'1'}),visit('two','UNASSIGNED','2026-12-19',{attendance:'attended'})];
+  assert.deepEqual(boardModel(onlyConfirmed,new URLSearchParams(),now).monthHighlights.attendanceLeaders,[]);
+  const empty=boardModel(onlyConfirmed,new URLSearchParams('month=2026-11'),now);
+  assert.deepEqual(empty.monthHighlights,{inviters:[],attendanceLeaders:[]});
+  const html=await renderBoard(onlyConfirmed,new URLSearchParams(),now).text();
+  assert.match(html,/Top 3 inviters/);assert.match(html,/No attended guests credited to a baseshop yet/);
+  assert.match(html,/Only guests marked Attended count/);assert.doesNotMatch(html,/Leading this month/);
+});
+
+test('new attendance reads change the monthly spotlight without changing invitations', async () => {
+  const record={name:'Guest',team:'AMG',eventDate:'2026-12-19',response:{choice:'1'}};let attended=false;
+  const store={list:async()=>({blobs:[{key:'guests/one'}]}),get:async key=>key.startsWith('guests/')?record:{status:attended?'attended':'pending'}};
+  const before=await readBoardGuests(store,now);
+  assert.equal(boardModel(before,new URLSearchParams(),now).monthHighlights.attendanceLeaders.length,0);
+  attended=true;
+  const after=boardModel(await readBoardGuests(store,now),new URLSearchParams(),now);
+  assert.equal(after.monthHighlights.inviters[0].invited,1);assert.equal(after.monthHighlights.attendanceLeaders[0].attended,1);
+  const html=await renderBoard(await readBoardGuests(store,now),new URLSearchParams(),now).text();
+  assert.match(html,/Leading this month/);assert.match(html,/<b>1<\/b> guest attended/);
+});

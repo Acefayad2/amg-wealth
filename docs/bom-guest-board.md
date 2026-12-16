@@ -47,3 +47,11 @@ location's duplicate-contact rules and records the returned contact ID. It
 does not enroll the contact in a workflow, request a booking, or send a text.
 A CRM failure after the Sheets write is logged without showing a retry prompt
 that could duplicate the spreadsheet row.
+
+## Monthly leaders summary
+
+The board now highlights the selected month's top three baseshop invitation places and a separate actual-attendance leader above the BOM calendar. The invitation podium includes all ties at a qualifying place rather than excluding a tied team by name. Attendance leaders require at least one guest explicitly marked attended; no leader is invented when all attendance is pending. Confirmed text replies do not count as attendance. Tied attendance leaders are all displayed.
+
+Both summaries are computed from the same deduplicated, test-excluded monthly records as the existing standings. They remain monthly even when a particular BOM, baseshop guest filter, or Attended ranking is selected. Choosing another month recalculates them without modifying older records. The embedded AMG app reads this same board and assets, so it receives the summary through its existing live refresh, without an app binary or app deployment.
+
+Validation:394tests, TypeScript, bundle build; local browser desktop/390px review with fictional recorded attendance, ties, and no horizontal overflow. No production attendance or guest records were changed to test the feature.

@@ -155,3 +155,10 @@ test('reply 2 means not attending when that is the instruction in the actual inv
  assert.match(captainsRow({eventDate:'2026-12-19',response:'2',responseMeaning:response.meaning}),/data-reply="declined"/);
  const legacy=verifiedGuestUpdate({},timeline([outbound('ACold',body().replace('If you no longer can attend, please respond “2”','To reschedule, please respond “2”')),inbound('2')]),'2026-12-19');assert.equal(legacy.response.meaning,undefined);
 });
+
+
+test('exact confirm replies turn green without changing the original invitation or accepting unrelated phrases',async()=>{
+ for(const text of ['confirm','CONFIRM','  Confirm  ']){const s=setup([outbound(),inbound(text)]);await s.sync({store:s.store,eventDate:'2026-12-19'});const record=s.records.get(guestKey('guest19'));assert.equal(record.response.choice,'1');assert.equal(record.booking.body,body());assert.match(captainsRow({eventDate:'2026-12-19',response:record.response.choice}),/data-reply="confirmed"/);}
+ for(const text of ['unconfirmed','not confirm','confirm later']){const s=setup([outbound(),inbound(text)]);await s.sync({store:s.store,eventDate:'2026-12-19'});assert.equal(s.records.get(guestKey('guest19')).response,null);}
+ const s=setup([outbound(),inbound('confirm','2026-12-15T20:10:00Z','ACconfirm'),inbound('2','2026-12-15T20:20:00Z','ACdecline')]);await s.sync({store:s.store,eventDate:'2026-12-19'});assert.equal(s.records.get(guestKey('guest19')).response.meaning,'declined');
+});

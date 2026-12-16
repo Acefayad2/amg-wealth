@@ -1,4 +1,4 @@
-import { eventDate as savedEventDate, eventDay, isExpired, phone, phoneHash } from './captains-count.mjs';
+import { eventDate as savedEventDate, eventDay, guestReplyChoice, isExpired, phone, phoneHash } from './captains-count.mjs';
 import { isOptOutKeyword } from '../../../integrations/message-content.mjs';
 
 export const AMG_NUMBER = '+13017602910';
@@ -88,11 +88,11 @@ export function verifiedGuestUpdate(current, messages, selectedDate) {
   const accepted = invitations.filter(m => ['sent', 'delivered'].includes(m.status));
   let response = current.response || null;
   for (const message of messages) {
-    if (message.direction !== 'incoming' || message.status !== 'received' || !['1', '2', '3'].includes(String(message.text).trim())) continue;
+    if (message.direction !== 'incoming' || message.status !== 'received' || !['1', '2', '3'].includes(guestReplyChoice(message.text))) continue;
     const anchor = accepted.filter(m => m.instant <= message.instant).at(-1);
     if (!anchor || anchor.details.date !== selectedDate || message.instant - anchor.instant > 30 * DAY_MS) continue;
     if (response && Date.parse(response.receivedAt) >= message.instant) continue;
-    response = { choice: String(message.text).trim(), ...(String(message.text).trim() === '2' && /no longer can attend,?\s*please respond [“\"']?2/i.test(anchor.details.body) ? { meaning: 'declined' } : {}), receivedAt: message.createdAt, eventId: message.id, source: 'quo_sync' };
+    response = { choice: guestReplyChoice(message.text), ...(guestReplyChoice(message.text) === '2' && /no longer can attend,?\s*please respond [“\"']?2/i.test(anchor.details.body) ? { meaning: 'declined' } : {}), receivedAt: message.createdAt, eventId: message.id, source: 'quo_sync' };
   }
   const consentEvent = messages.filter(m => m.direction === 'incoming' && m.status === 'received'
     && (isOptOutKeyword(m.text) || /^START$/i.test(String(m.text).trim()))).at(-1);

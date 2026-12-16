@@ -4,6 +4,7 @@ export const FORM_ID = '9uaKMC8UAtKgK94B0fFk';
 export const MANUAL_FORM_ID = 'Dg5V1MfMXLoYHGEvo8WX';
 export const LOCATION_ID = 'AtelQSh1fxukFliTx7sh';
 export const STORE_NAME = 'amg-captains-count-v1';
+export const guestReplyChoice = value => /^confirm$/i.test(String(value ?? '').trim()) ? '1' : String(value ?? '').trim();
 const COOKIE_NAME = '__Host-amg_captains';
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const TEAMS = new Set(['AFG', 'AMG', 'BFR', 'CFC', 'CWG', 'LWW', 'MTS', 'SFG', 'SFS', 'VALOR', 'WBS', 'ACE', 'LP', 'OTHER MDS']);
@@ -270,7 +271,7 @@ export function createQuoReplyHandler({ webhookKey, sessionSecret, getStore, pro
     let event;
     try { event = JSON.parse(body); } catch { return json({ error: 'Invalid JSON' }, 400); }
     if (event?.type !== 'message.received' || typeof event.id !== 'string' || event?.data?.resource?.direction !== 'incoming') return json({ status: 'ignored' });
-    const choice = String(event.data.resource.text || '').trim();
+    const choice = guestReplyChoice(event.data.resource.text);
     const sender = phone(event.data.context?.senderIdentifier);
     const recipients = event.data.context?.recipientIdentifiers;
     const receivedAt = Date.parse(event.data.resource.createdAt);

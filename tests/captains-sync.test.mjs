@@ -147,3 +147,11 @@ test('manual entries reconcile only verified existing invitations using their pr
  assert.equal((await without.sync({store:without.store,eventDate:'2026-12-19'})).matched,0);
  assert.equal(without.writes,0);
 });
+
+
+test('reply 2 means not attending when that is the instruction in the actual invitation',async()=>{
+ const s=setup([outbound(),inbound('2')]);await s.sync({store:s.store,eventDate:'2026-12-19'});
+ const response=s.records.get(guestKey('guest19')).response;assert.equal(response.choice,'2');assert.equal(response.meaning,'declined');
+ assert.match(captainsRow({eventDate:'2026-12-19',response:'2',responseMeaning:response.meaning}),/data-reply="declined"/);
+ const legacy=verifiedGuestUpdate({},timeline([outbound('ACold',body().replace('If you no longer can attend, please respond “2”','To reschedule, please respond “2”')),inbound('2')]),'2026-12-19');assert.equal(legacy.response.meaning,undefined);
+});

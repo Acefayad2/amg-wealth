@@ -111,6 +111,7 @@ const captainsLink = (date, baseshop) => `/captains?${new URLSearchParams({ date
 const responseStatus = guest => {
   if (guest.smsOptedOut) return { label: 'Texting opted out', className: 'follow-up' };
   if (guest.response?.choice === '1') return { label: 'Confirmed', className: 'confirmed' };
+  if (guest.response?.meaning === 'declined') return { label: 'Not attending', className: 'declined' };
   if (guest.response?.choice === '2') return { label: 'Needs follow-up · reschedule', className: 'follow-up' };
   if (guest.response?.choice === '3') return { label: 'Not attending', className: 'declined' };
   return { label: 'Needs follow-up · no reply', className: 'follow-up' };

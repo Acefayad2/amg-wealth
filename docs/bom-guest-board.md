@@ -55,3 +55,48 @@ The board now highlights the selected month's top three baseshop invitation plac
 Both summaries are computed from the same deduplicated, test-excluded monthly records as the existing standings. They remain monthly even when a particular BOM, baseshop guest filter, or Attended ranking is selected. Choosing another month recalculates them without modifying older records. The embedded AMG app reads this same board and assets, so it receives the summary through its existing live refresh, without an app binary or app deployment.
 
 Validation:394tests, TypeScript, bundle build; local browser desktop/390px review with fictional recorded attendance, ties, and no horizontal overflow. No production attendance or guest records were changed to test the feature.
+
+## Individual inviters and Captain (December 16, 2026)
+
+The guest board now has a separate monthly Top 5 individual-inviter section,
+above the existing Top 3 baseshops and attendance panel. The top individual has
+a gold Captain card and an inline captain-hat icon beside their recorded name.
+Equal totals share ranks and Captain; at most five people display, with tied
+names ordered alphabetically. Month highlights do not change with BOM/team
+filters. Attendance remains explicitly recorded, never inferred from SMS.
+
+Individual credit comes from original Captains registrations, not baseshop
+ownership, a guest-name match or the guest's phone as an agent identity.
+`inviter-credit/<guest record digest>/<exact event date>` sidecars preserve the
+original guest, booking, SMS history and attendance. Initial history was matched
+against all 137 original HighLevel submissions using exact guest phone digest
+and selected event date, restoring credit for 60 current real registrations.
+The old `Fictional Captains QA Date15B` test is excluded alongside the prior
+explicit fixtures; it had previously inflated the December total by one.
+
+Credit uses the submitted agent name and code, with a separate private agent
+phone digest. Matching name/code or phone/code joins variants; shared code alone
+does not merge people. Conflicting inviter claims for one guest/event withhold
+credit. No phone, code, digest or underlying identity appears in board HTML.
+The section states how many registrations have individual credit; missing
+metadata does not invent a Captain or silently assign credit to a broker.
+
+Existing signed Captains webhooks accept these explicit custom-data fields:
+`amg_captains_agent_first`, `amg_captains_agent_last`,
+`amg_captains_agent_phone`, `amg_captains_agent_code`, mapped respectively to
+`{{contact.agent_first_name}}`, `{{contact.agent_last_name}}`,
+`{{contact.agent_phone_number}}`, `{{contact.agent_code}}`.
+The published original form and BOM booking-date workflows reuse their existing
+intake action; no duplicated workflows, enrollments or texts are needed.
+Incomplete name/code mappings remain uncredited. Manual or other RSVP sources
+without these complete mappings must not be described as fully attributed.
+New signed credit uses conditional writes and retains disagreement instead of
+blindly replacing an inviter. Historical restoration creates only sidecars and
+requires an empty target namespace before applying a reviewed plan.
+
+Validation: 401 tests, TypeScript and production build passed. New coverage
+checks monthly/pinned scope, Top 5, tied Captains, exact guest/event dedup,
+conflicting credit, code reuse, name/phone variants, private identifiers,
+concurrent sidecar writes, original SMS history preservation and fixture
+exclusion. Desktop and 390px fictional UI reviews passed with no overflow.
+Evidence lives outside the publication root under `../evidence/individual-*`.

@@ -162,7 +162,7 @@ test('monthly highlights handle empty months and never award attendance for conf
   const empty=boardModel(onlyConfirmed,new URLSearchParams('month=2026-11'),now);
   assert.deepEqual(empty.monthHighlights,{inviters:[],attendanceLeaders:[]});
   const html=await renderBoard(onlyConfirmed,new URLSearchParams(),now).text();
-  assert.match(html,/Top 3 inviters/);assert.match(html,/No attended guests credited to a baseshop yet/);
+  assert.match(html,/Top 3 baseshops/);assert.match(html,/No attended guests credited to a baseshop yet/);
   assert.match(html,/Only guests marked Attended count/);assert.doesNotMatch(html,/Leading this month/);
 });
 

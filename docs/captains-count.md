@@ -187,3 +187,15 @@ The production receiver verifies the exact registered sender's real Quo invitati
 
 ### Tracker troubleshooting disclosure (December 16, 2026)
 The tracker keeps the automatic-reply notice visible and places the manual “Recheck text replies” control inside a closed native Troubleshooting disclosure. Quo and Communications may both be closed while the signed server webhook records replies. Existing visible-page reconciliation and manual backup behavior remain unchanged; rechecking sends no texts. Verified live owner replies previously changed the saved December 19 record 2→red and 1→green before opening the tracker. This presentation change does not alter messaging, attendance or webhook configuration.
+
+### Individual inviter credit
+
+The existing intake also accepts explicit `amg_captains_agent_first`,
+`amg_captains_agent_last`, `amg_captains_agent_phone`, and
+`amg_captains_agent_code` custom data. Use the original Captains custom fields
+`contact.agent_first_name`, `contact.agent_last_name`,
+`contact.agent_phone_number`, and `contact.agent_code`; never map the guest's
+first name/last name/phone as the inviter. Missing name/code is uncredited,
+not a default broker. Event-specific sidecars use conditional writes and keep
+conflicting claims uncredited without replacing guest/SMS records. See
+[bom-guest-board.md](bom-guest-board.md) for ranking and historical evidence.

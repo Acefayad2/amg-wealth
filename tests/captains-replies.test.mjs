@@ -12,6 +12,7 @@ const store = {
     return { modified: true };
   },
   async get(key) { return data.get(key) ?? null; },
+  async getWithMetadata(key) { return { data: structuredClone(data.get(key)), etag: "test-version" }; },
   async list({ prefix }) { return { blobs: [...data.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }; },
 };
 const getStore = () => store;

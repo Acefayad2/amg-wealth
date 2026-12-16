@@ -254,42 +254,57 @@ export function createBookingStatusHandler({ webhookSecret, sessionSecret, getSt
   };
 }
 
-export function createQuoReplyHandler({ webhookKey, sessionSecret, getStore, production = true, now = () => Date.now() }) {
+export function createQuoReplyHandler({ webhookKey, sessionSecret, phoneNumberId, onVerifiedMessage, getStore, production = true, now = () => Date.now() }) {
   return async req => {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     if (!production || !webhookKey || !sessionSecret) return json({ error: 'Unavailable' }, 503);
     const body = await readLimited(req, 32768);
     if (body === null) return json({ error: 'Payload too large' }, 413);
-    const id = req.headers.get('webhook-id');
-    const stamp = req.headers.get('webhook-timestamp');
-    const signatures = req.headers.get('webhook-signature') || '';
-    const timestamp = Number(stamp);
-    if (!id || !stamp || !Number.isFinite(timestamp) || Math.abs(Math.floor(now() / 1000) - timestamp) > 300 || !/^whsec_[A-Za-z0-9+/=_-]+$/.test(webhookKey)) return json({ error: 'Invalid signature' }, 401);
-    const secret = Buffer.from(webhookKey.slice(6), 'base64');
-    const expected = createHmac('sha256', secret).update(`${id}.${stamp}.${body}`).digest('base64');
-    if (!signatures.split(' ').some(part => part.startsWith('v1,') && equal(part.slice(3), expected))) return json({ error: 'Invalid signature' }, 401);
+    const modern = webhookKey.startsWith('whsec_');
+    if (modern) {
+      const id = req.headers.get('webhook-id'), stamp = req.headers.get('webhook-timestamp');
+      if (!id || !stamp || !Number.isFinite(Number(stamp)) || Math.abs(Math.floor(now() / 1000) - Number(stamp)) > 300 || !/^whsec_[A-Za-z0-9+/=_-]+$/.test(webhookKey)) return json({ error: 'Invalid signature' }, 401);
+      const expected = createHmac('sha256', Buffer.from(webhookKey.slice(6), 'base64')).update(`${id}.${stamp}.${body}`).digest('base64');
+      if (!(req.headers.get('webhook-signature') || '').split(' ').some(part => part.startsWith('v1,') && equal(part.slice(3), expected))) return json({ error: 'Invalid signature' }, 401);
+    } else {
+      const parts = (req.headers.get('openphone-signature') || '').split(';');
+      const [scheme, version, stamp, digest] = parts;
+      if (parts.length !== 4 || scheme !== 'hmac' || version !== '1' || !stamp || !Number.isFinite(Number(stamp)) || Math.abs(now() - Number(stamp)) > 300000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(webhookKey)) return json({ error: 'Invalid signature' }, 401);
+      const expected = createHmac('sha256', Buffer.from(webhookKey, 'base64')).update(`${stamp}.${body}`).digest('base64');
+      if (!equal(digest, expected)) return json({ error: 'Invalid signature' }, 401);
+    }
     let event;
     try { event = JSON.parse(body); } catch { return json({ error: 'Invalid JSON' }, 400); }
-    if (event?.type !== 'message.received' || typeof event.id !== 'string' || event?.data?.resource?.direction !== 'incoming') return json({ status: 'ignored' });
-    const choice = guestReplyChoice(event.data.resource.text);
-    const sender = phone(event.data.context?.senderIdentifier);
-    const recipients = event.data.context?.recipientIdentifiers;
-    const receivedAt = Date.parse(event.data.resource.createdAt);
-    if (!['1', '2', '3'].includes(choice) || !sender || !Array.isArray(recipients) || !recipients.includes('+13017602910') || !Number.isFinite(receivedAt)) return json({ status: 'ignored' });
+    const resource = modern ? event?.data?.resource : event?.data?.object;
+    const context = modern ? event?.data?.context : { senderIdentifier: resource?.from, recipientIdentifiers: resource?.to, phoneNumberId: resource?.phoneNumberId };
+    if (event?.type !== 'message.received' || typeof event.id !== 'string' || resource?.direction !== 'incoming') return json({ status: 'ignored' });
+    const raw = String(resource.text ?? resource.body ?? '').trim();
+    const choice = guestReplyChoice(raw), sender = phone(context?.senderIdentifier), recipients = context?.recipientIdentifiers;
+    const receivedAt = Date.parse(resource.createdAt);
+    const optedOut = /^(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|REVOKE|OPTOUT)$/i.test(raw), optedIn = /^START$/i.test(raw);
+    if ((!['1', '2', '3'].includes(choice) && !optedOut && !optedIn) || !sender || !Array.isArray(recipients) || recipients.length !== 1 || phone(recipients[0]) !== '+13017602910' || (phoneNumberId && context?.phoneNumberId !== phoneNumberId) || !Number.isFinite(receivedAt) || receivedAt > now() + 300000) return json({ status: 'ignored' });
     try {
-      const store = getStore();
-      const { blobs } = await store.list({ prefix: 'guests/' });
-      const targetHash = phoneHash(sessionSecret, sender);
+      if (onVerifiedMessage) return json(await onVerifiedMessage({store: getStore(), sender, resource, eventId: event.id}));
+      const store = getStore(), { blobs } = await store.list({ prefix: 'guests/' }), targetHash = phoneHash(sessionSecret, sender);
       let match;
-      for (const blob of blobs) {
-        const record = await store.get(blob.key, { type: 'json' });
-        const sentAt = Date.parse(record?.booking?.sentAt);
-        if (record?.phoneHash === targetHash && Number.isFinite(sentAt) && receivedAt >= sentAt && receivedAt <= sentAt + 30 * 86400000 && (!match || sentAt > match.sentAt)) match = { key: blob.key, record, sentAt };
+      for (let start = 0; start < blobs.length; start += 50) {
+        const batch = blobs.slice(start, start + 50), records = await Promise.all(batch.map(blob => store.get(blob.key, { type: 'json' })));
+        for (let i = 0; i < batch.length; i++) {
+          const record = records[i], sentAt = Date.parse(record?.booking?.sentAt);
+          if (record?.phoneHash === targetHash && !isExpired(record, now()) && Number.isFinite(sentAt) && receivedAt >= sentAt && receivedAt <= sentAt + 30 * 86400000 && (!match || sentAt > match.sentAt)) match = { key: batch[i].key, sentAt };
+        }
       }
       if (!match) return json({ status: 'no_booking_match' });
-      if (match.record.response?.eventId === event.id) return json({ status: 'already_recorded' });
-      if (match.record.response && Date.parse(match.record.response.receivedAt) > receivedAt) return json({ status: 'older_reply' });
-      await store.setJSON(match.key, { ...match.record, response: { choice, receivedAt: new Date(receivedAt).toISOString(), eventId: event.id } });
+      const snapshot = await store.getWithMetadata(match.key, { type: 'json' }), current = snapshot?.data;
+      if (!current || !snapshot.etag || current.phoneHash !== targetHash || Date.parse(current.booking?.sentAt) !== match.sentAt) return json({ error: 'Guest changed; retry delivery' }, 503);
+      const previous = optedOut || optedIn ? current.smsConsent : current.response;
+      if (previous?.eventId === event.id) return json({ status: 'already_recorded' });
+      if (previous && Date.parse(previous.receivedAt) >= receivedAt) return json({ status: 'older_reply' });
+      const stamp = { receivedAt: new Date(receivedAt).toISOString(), eventId: event.id };
+      const next = optedOut || optedIn ? { ...current, smsOptedOut: optedOut, smsConsent: stamp }
+        : { ...current, response: { choice, ...stamp, ...(choice === '2' && /no longer can attend,?\s*please respond [“"']?2/i.test(current.booking?.body || '') ? { meaning: 'declined' } : {}) } };
+      const result = await store.setJSON(match.key, next, { onlyIfMatch: snapshot.etag });
+      if (!result.modified) return json({ error: 'Guest changed; retry delivery' }, 503);
       return json({ status: 'recorded' });
     } catch { return json({ error: 'Reply status unavailable' }, 503); }
   };

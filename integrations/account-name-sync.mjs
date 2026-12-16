@@ -56,7 +56,7 @@ export async function runAccountNameSync({pool,store,quo,now=Date.now}){
   const lock=await client.query('SELECT pg_try_advisory_xact_lock(18274012, 48117) AS acquired');if(!lock.rows[0]?.acquired){await client.query('ROLLBACK');inTransaction=false;return{status:'already_running'};}
   const source=await client.query(`SELECT a.id,a.full_name,a.phone FROM public.amg_app_profiles a JOIN auth.users u ON u.id=a.id WHERE COALESCE(a.is_test_account,false)=false AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<now())`);
   const accounts=resolveAccountNames(source.rows);counts.accounts=accounts.length;
-  const crm=(await client.query('SELECT id,full_name,phone,updated_at FROM amg_private.crm_contacts')).rows;
+  const crm=(await client.query('SELECT id,full_name,phone,updated_at::text AS updated_at FROM amg_private.crm_contacts')).rows;
   const active=new Set(accounts.map(accountSyncKey)),{blobs}=await store.list({prefix:'account/'});
   // Clear a retired automatic label only if it still equals our last value.
   // Numbers, consent, account roles, custom names and contact records stay intact.

@@ -31,7 +31,7 @@ function setup({custom=false,duplicate=false,partial=false,lock=true,conflict=fa
 }
 test('existing phone-only names update in both systems and repeats create no duplicates or extra updates',async()=>{
  const s=setup();let result=await runAccountNameSync(s);assert.equal(result.crmUpdated,1);assert.equal(result.quoUpdated,1);assert.equal(s.crm.full_name,account.name);assert.equal(s.contacts.get('existing').email,'preserve@example.test');
- result=await runAccountNameSync(s);assert.equal(result.crmUpdated,0);assert.equal(result.quoUpdated,0);assert.equal(s.creates,0);assert.equal(s.patches,1);assert.equal(s.crmWrites,1);
+ result=await runAccountNameSync(s);assert.equal(result.crmUpdated,0);assert.equal(result.quoUpdated,0);assert.equal(s.creates,0);assert.equal(s.patches,1);assert.equal(s.crmWrites,1);assert(s.queryLog.some(q=>q.includes('updated_at::text AS updated_at')));
 });
 test('custom labels and ambiguous multi-contact phones stay unchanged',async()=>{
  const custom=setup({custom:true});await runAccountNameSync(custom);assert.equal(custom.patches,0);assert.equal(custom.crmWrites,0);assert.equal(custom.creates,0);

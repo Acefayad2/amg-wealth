@@ -25,3 +25,25 @@ Normal Communications refresh reads saved records every 30 seconds and on foregr
 Read-only production audit at 11:28 AM Eastern: 47 real December 19 registrations, 3 retained test records, and 61 December dated registrations. Website and app-opened board had identical guest rows and monthly/event standings. One additional undated registration is excluded from monthly totals. All 47 December 19 invitations were checked for the Marriott address: 44 saved invitation bodies and three direct Quo conversation checks. A subsequent direct delivery check confirmed Magnus A's replacement invitation Delivered; Allahlayah Bland's latest Marriott invitation remained Sent, with carrier delivery unconfirmed. No additional texts were sent during this audit. Historical wrong messages remain in conversation history; latest invitations are the relevant address check.
 
 Validation: 388 tests, TypeScript check, production bundle build, local browser review of shared totals/test visibility/stale notice. Review deploy `6b22bec99319cd9b67bef7e1` verified legacy route preservation; private board access is intentionally unavailable there because production-only authentication secrets are not provisioned for previews. Local fixture review exercised the changed UI without production writes. Final production acceptance evidence is saved outside the public site root in the worktree's evidence directory.
+
+## December 19 ACE and CWG website forms
+
+The ACE and CWG event pages submit to the AMG workshop RSVP endpoint. It checks
+the page origin, event cutoff, name, phone, and inviter against the event roster.
+The endpoint waits for Google Sheets to acknowledge the event row before showing
+success to the guest. CWG also attempts to credit the existing inviter tab.
+Known codes route to Captains as dated ACE or CWG registrations. Unmapped
+inviters and Flyer / Other stay in Sheets. Captains stores a keyed phone digest
+and keeps inviter codes on the server. Existing Captains deduplication still
+counts a phone once for the same event.
+
+For the optional HighLevel contact sync, set
+`AMG_HIGHLEVEL_CONTACTS_TOKEN` on the AMG Netlify project as a production,
+Functions-scoped secret. It must be a HighLevel sub-account integration token
+with `contacts.write` for the AMG location. Set
+`AMG_HIGHLEVEL_PHP_CODE_FIELD_ID` to the HighLevel contact field ID if the PHP
+code should be stored there too. The integration upserts the contact by the
+location's duplicate-contact rules and records the returned contact ID. It
+does not enroll the contact in a workflow, request a booking, or send a text.
+A CRM failure after the Sheets write is logged without showing a retry prompt
+that could duplicate the spreadsheet row.

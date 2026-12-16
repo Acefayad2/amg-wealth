@@ -1,4 +1,4 @@
-import { eventDay, isExpired, phone, phoneHash } from './captains-count.mjs';
+import { eventDate as savedEventDate, eventDay, isExpired, phone, phoneHash } from './captains-count.mjs';
 import { isOptOutKeyword } from '../../../integrations/message-content.mjs';
 
 export const AMG_NUMBER = '+13017602910';
@@ -21,55 +21,70 @@ export function invitationDetails(text) {
   return { date, time: `${match[4]} ${match[5]}`, venue: match[6], body: text };
 }
 
-export async function readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, request = fetch, now = Date.now }) {
-  if (!apiKey || !/^PN[A-Za-z0-9_-]+$/.test(phoneNumberId || '') || fromNumber !== AMG_NUMBER) {
+export async function readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, eligibleHashes, sessionSecret, request = fetch, now = Date.now }) {
+  if (!apiKey || !/^PN[A-Za-z0-9_-]+$/.test(phoneNumberId || '') || fromNumber !== AMG_NUMBER || !sessionSecret || !(eligibleHashes instanceof Set)) {
     throw new Error('The AMG Quo connection is not configured. No tracker records were changed.');
   }
-  const end = now();
-  const start = Date.parse(`${eventDate}T00:00:00Z`) - 30 * DAY_MS;
-  const deadline = end + 18000;
-  let cursor = '';
-  const cursors = new Set();
-  const messages = new Map();
-  for (let page = 0; page < 20; page++) {
-    const remaining = deadline - now();
-    if (remaining <= 0) throw new Error('Quo reply verification timed out. Refresh to try again; no texts were sent.');
-    const url = new URL('https://api.quo.com/messages');
-    url.searchParams.set('phoneNumberId', phoneNumberId);
-    url.searchParams.set('limit', '50');
-    url.searchParams.set('createdAt[gte]', new Date(start).toISOString());
-    url.searchParams.set('createdAt[lte]', new Date(end).toISOString());
-    if (cursor) url.searchParams.set('after', cursor);
-    const response = await request(url, { method: 'GET', headers: { authorization: apiKey, 'Quo-Api-Version': '2026-03-30', accept: 'application/json' }, signal: AbortSignal.timeout(remaining) });
-    if (!response.ok) throw new Error(`Quo reply verification failed (${response.status}). Existing replies were kept.`);
-    const payload = await response.json();
-    if (!Array.isArray(payload?.data) || !Object.hasOwn(payload, 'nextCursor')) throw new Error('Quo returned an incomplete reply history. Existing replies were kept.');
-    for (const message of payload.data) {
-      const created = Date.parse(message?.createdAt);
-      if (message?.phoneNumberId !== phoneNumberId || !MESSAGE_ID.test(message.id || '') || !Number.isFinite(created) || created < start || created > end) continue;
-      const recipients = Array.isArray(message.to) ? message.to.map(phone) : [];
-      // No group threads, other inboxes, or agent phone fields participate.
-      if (recipients.length !== 1 || !recipients[0]) continue;
-      const outgoing = message.direction === 'outgoing' && phone(message.from) === AMG_NUMBER && recipients[0] !== AMG_NUMBER;
-      const incoming = message.direction === 'incoming' && recipients[0] === AMG_NUMBER && phone(message.from) !== AMG_NUMBER;
-      if (!outgoing && !incoming) continue;
-      const participant = outgoing ? recipients[0] : phone(message.from);
-      if (participant) messages.set(message.id, { ...message, participant, instant: created });
+  const end = now(), start = Date.parse(`${eventDate}T00:00:00Z`) - 30 * DAY_MS, deadline = end + 18000;
+  async function pages(path, filters) {
+    let cursor = '';
+    const cursors = new Set(), items = [];
+    for (let page = 0; page < 20; page++) {
+      const remaining = deadline - now();
+      if (remaining <= 0) throw new Error('Quo reply verification timed out. Refresh to try again; no texts were sent.');
+      const url = new URL(path, 'https://api.quo.com');
+      for (const [key, value] of Object.entries({ phoneNumberId, limit: '50', ...filters })) url.searchParams.set(key, value);
+      if (cursor) url.searchParams.set('after', cursor);
+      const response = await request(url, { method: 'GET', headers: { authorization: apiKey, 'Quo-Api-Version': '2026-03-30', accept: 'application/json' }, signal: AbortSignal.timeout(remaining) });
+      if (!response.ok) throw new Error(`Quo reply verification failed (${response.status}). Existing replies were kept.`);
+      const payload = await response.json();
+      if (!Array.isArray(payload?.data) || !Object.hasOwn(payload, 'nextCursor')) throw new Error('Quo returned an incomplete reply history. Existing replies were kept.');
+      items.push(...payload.data);
+      if (payload.nextCursor === null) return items;
+      if (typeof payload.nextCursor !== 'string' || !payload.nextCursor || cursors.has(payload.nextCursor)) throw new Error('Quo history pagination could not be verified. Existing replies were kept.');
+      cursor = payload.nextCursor;
+      cursors.add(cursor);
     }
-    if (payload.nextCursor === null) return [...messages.values()].sort((a, b) => a.instant - b.instant || a.id.localeCompare(b.id));
-    if (typeof payload.nextCursor !== 'string' || !payload.nextCursor || cursors.has(payload.nextCursor)) throw new Error('Quo history pagination could not be verified. Existing replies were kept.');
-    cursor = payload.nextCursor;
-    cursors.add(cursor);
+    throw new Error('Quo history exceeded the verification limit. Existing replies were kept.');
   }
-  throw new Error('Quo history exceeded the verification limit. Existing replies were kept.');
+  // Discover only the AMG inbox, then fetch messages only for already-tracked
+  // guest phone digests. Shared baseshop broadcasts cannot fill the guest scan.
+  const conversations = await pages('/conversations', { 'updatedAt[gte]': new Date(start).toISOString(), 'updatedAt[lte]': new Date(end).toISOString(), sort: 'updatedAt:desc' });
+  const participants = [...new Set(conversations.filter(c => c.phoneNumberId === phoneNumberId && !c.deletedAt && Array.isArray(c.participants) && c.participants.length === 1)
+    .map(c => phone(c.participants[0])).filter(p => p && p !== AMG_NUMBER && eligibleHashes.has(phoneHash(sessionSecret, p))))];
+  const messages = new Map();
+  let next = 0;
+  async function worker() {
+    while (next < participants.length) {
+      const participant = participants[next++];
+      const range = { 'createdAt[gte]': new Date(start).toISOString(), 'createdAt[lte]': new Date(end).toISOString() };
+      const streams = await Promise.all([
+        pages('/messages', { ...range, from: AMG_NUMBER, to: participant, direction: 'outgoing' }),
+        pages('/messages', { ...range, from: participant, to: AMG_NUMBER, direction: 'incoming' }),
+      ]);
+      for (const message of streams.flat()) {
+        const created = Date.parse(message?.createdAt);
+        if (message?.phoneNumberId !== phoneNumberId || !MESSAGE_ID.test(message.id || '') || !Number.isFinite(created) || created < start || created > end) continue;
+        const recipients = Array.isArray(message.to) ? message.to.map(phone) : [];
+        if (recipients.length !== 1 || !recipients[0]) continue;
+        const outgoing = message.direction === 'outgoing' && phone(message.from) === AMG_NUMBER && recipients[0] === participant;
+        const incoming = message.direction === 'incoming' && recipients[0] === AMG_NUMBER && phone(message.from) === participant;
+        if (outgoing || incoming) messages.set(message.id, { ...message, participant, instant: created });
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, participants.length) }, () => worker()));
+  return [...messages.values()].sort((a, b) => a.instant - b.instant || a.id.localeCompare(b.id));
 }
+const hasExplicitDate = record => Boolean(savedEventDate(record?.booking?.date) || savedEventDate(record?.eventDate));
+const eligibleForDate = (record, date) => eventDay(record) === date || !hasExplicitDate(record);
 
 export function verifiedGuestUpdate(current, messages, selectedDate) {
   const invitations = messages.filter(m => m.direction === 'outgoing')
     .map(m => ({ ...m, details: invitationDetails(m.text) })).filter(m => m.details);
   const selected = invitations.filter(m => m.details.date === selectedDate);
   const latest = selected.at(-1);
-  if (!latest) return null;
+  if (!latest || (!hasExplicitDate(current) && invitations.at(-1)?.details.date !== selectedDate)) return null;
   const accepted = invitations.filter(m => ['sent', 'delivered'].includes(m.status));
   let response = current.response || null;
   for (const message of messages) {
@@ -102,12 +117,13 @@ export function createCaptainsSync({ apiKey, phoneNumberId, fromNumber, sessionS
       for (let index = 0; index < batch.length; index++) {
         const record = records[index], blob = batch[index];
         if (/^guests\/[a-f0-9]{64}$/.test(blob.key) && record?.source !== 'manual_form' && /^[a-f0-9]{64}$/.test(record?.phoneHash || '')
-          && eventDay(record) === eventDate && !isExpired(record, now())) eligible.push({ key: blob.key, hash: record.phoneHash });
+          && eligibleForDate(record, eventDate) && !isExpired(record, now())) eligible.push({ key: blob.key, hash: record.phoneHash });
       }
     }
     if (!eligible.length) return { eventDate, matched: 0, updated: 0, conflicts: 0, checkedAt: new Date(now()).toISOString() };
-    const history = await readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, request, now });
-    const groups = new Map(), eligibleHashes = new Set(eligible.map(item => item.hash));
+    const eligibleHashes = new Set(eligible.map(item => item.hash));
+    const history = await readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, eligibleHashes, sessionSecret, request, now });
+    const groups = new Map();
     for (const message of history) {
       const hash = phoneHash(sessionSecret, message.participant);
       if (!eligibleHashes.has(hash)) continue;
@@ -119,9 +135,9 @@ export function createCaptainsSync({ apiKey, phoneNumberId, fromNumber, sessionS
       if (!groups.has(item.hash)) continue;
       const snapshot = await store.getWithMetadata(item.key, { type: 'json' });
       const current = snapshot?.data;
-      if (!current || !snapshot.etag || current.phoneHash !== item.hash || eventDay(current) !== eventDate || isExpired(current, now())) { conflicts++; continue; }
+      if (!current || !snapshot.etag || current.phoneHash !== item.hash || !eligibleForDate(current, eventDate) || isExpired(current, now())) { conflicts++; continue; }
       const next = verifiedGuestUpdate(current, groups.get(item.hash), eventDate);
-      if (!groups.get(item.hash).some(m => invitationDetails(m.text)?.date === eventDate && m.direction === 'outgoing')) continue;
+      if (!groups.get(item.hash).some(m => invitationDetails(m.text)?.date === eventDate && m.direction === 'outgoing') || (!hasExplicitDate(current) && !next)) continue;
       matched++;
       if (!next) continue;
       const result = await store.setJSON(item.key, next, { onlyIfMatch: snapshot.etag });

@@ -140,6 +140,8 @@ keyed phone digest. It does not import Quo contacts or raw phone numbers. An
 invitation must use the known workshop message with an explicit date/year; the
 provider sender, inbox and single-recipient mapping must match AMG. The selected
 date is exact, so December 19 invitations cannot change December 17/22 guests.
+Older undated registrations acquire a date only from their latest actual dated
+invitation; an explicitly different event date is never moved.
 The latest original or resent invitation supplies the text, location and real
 provider delivery state. Sent and delivered remain distinct. Expand Invitation
 to see the unchanged text and its actual address; the December 19 resend names
@@ -158,3 +160,8 @@ Quo webhooks are configured or that every provider-accepted message was delivere
 The standalone `/captains` report reads the same reconciled replies. Manual-form
 records without a matching digest remain separate and do not acquire a text
 receipt merely because another person has a similar name.
+
+Conversation discovery is restricted to the AMG inbox. Only conversations whose
+single participant matches an eligible existing guest digest are read; each
+message request has exact sender and recipient filters. Unrelated broadcasts
+therefore do not consume the guest history pagination budget.

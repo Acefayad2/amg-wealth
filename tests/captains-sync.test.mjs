@@ -21,7 +21,7 @@ function setup(messages, extra = {}) {
     getWithMetadata: async k=>({ data:structuredClone(records.get(k)), etag:String(versions.get(k)) }),
     setJSON: async(k,v,o)=>{assert(o.onlyIfMatch); if(extra.conflict || o.onlyIfMatch!==String(versions.get(k)))return{modified:false}; writes++;records.set(k,structuredClone(v));versions.set(k,versions.get(k)+1);return{modified:true};},
   };
-  const request = async(url,init)=>{requests++;assert.equal(init.method,'GET');assert.equal(url.origin,'https://api.quo.com');assert.equal(url.pathname,'/messages');assert.equal(url.searchParams.get('phoneNumberId'),senderId);assert.equal(init.headers['Quo-Api-Version'],'2026-03-30');assert.equal(url.searchParams.get('limit'),'50');return Response.json({data:messages,nextCursor:null});};
+  const request = async(url,init)=>{requests++;assert.equal(init.method,'GET');assert.equal(url.origin,'https://api.quo.com');assert(['/messages','/conversations'].includes(url.pathname));assert.equal(url.searchParams.get('phoneNumberId'),senderId);assert.equal(init.headers['Quo-Api-Version'],'2026-03-30');assert.equal(url.searchParams.get('limit'),'50');if(url.pathname==='/conversations')return Response.json({data:[{id:'CNfictional',phoneNumberId:senderId,participants:[guestPhone]}],nextCursor:null});assert([AMG_NUMBER,guestPhone].includes(url.searchParams.get('from')));assert([AMG_NUMBER,guestPhone].includes(url.searchParams.get('to')));return Response.json({data:messages,nextCursor:null});};
   const sync = createCaptainsSync({apiKey:'test-key',phoneNumberId:senderId,fromNumber:AMG_NUMBER,sessionSecret:secret,request,now:()=>now,...extra});
   return{records,store,sync,get writes(){return writes},get requests(){return requests}};
 }
@@ -87,10 +87,15 @@ test('missing or invalid dates and wrong sender configuration fail closed before
   const wrong=setup([outbound()],{fromNumber:'+12025550102'});await assert.rejects(wrong.sync({store:wrong.store,eventDate:'2026-12-19'}));assert.equal(wrong.writes,0);
 });
 
-test('pagination is scoped on every request and duplicate message IDs are reconciled once',async()=>{
-  const urls=[];let calls=0;
-  const messages=await readAMGHistory({apiKey:'test',phoneNumberId:senderId,fromNumber:AMG_NUMBER,eventDate:'2026-12-19',now:()=>now,request:async(url)=>{urls.push(String(url));calls++;return Response.json(calls===1?{data:[outbound()],nextCursor:'next'}:{data:[outbound(),inbound('1')],nextCursor:null});}});
-  assert.equal(messages.length,2);assert.equal(calls,2);assert.equal(new URL(urls[1]).searchParams.get('after'),'next');
+test('pagination stays within discovered registered guest conversations, with exact sender and recipient filters',async()=>{
+  const urls=[];
+  const messages=await readAMGHistory({apiKey:'test',phoneNumberId:senderId,fromNumber:AMG_NUMBER,eventDate:'2026-12-19',eligibleHashes:new Set([phoneHash(secret,guestPhone)]),sessionSecret:secret,now:()=>now,request:async(url)=>{
+    urls.push(String(url));
+    if(url.pathname==='/conversations')return Response.json({data:[{phoneNumberId:senderId,participants:[guestPhone]},{phoneNumberId:senderId,participants:['+12025550102']},{phoneNumberId:'PNother',participants:[guestPhone]},{phoneNumberId:senderId,participants:[guestPhone,'+12025550103']}],nextCursor:null});
+    assert([AMG_NUMBER,guestPhone].includes(url.searchParams.get('from')));assert([AMG_NUMBER,guestPhone].includes(url.searchParams.get('to')));
+    return Response.json(url.searchParams.get('direction')==='incoming'?{data:[inbound('1')],nextCursor:null}:url.searchParams.get('after')?{data:[outbound()],nextCursor:null}:{data:[outbound()],nextCursor:'next'});
+  }});
+  assert.equal(messages.length,2);assert.equal(urls.length,4);assert(urls.some(u=>new URL(u).searchParams.get('after')==='next'));
   assert(urls.every(u=>new URL(u).searchParams.get('phoneNumberId')===senderId));
 });
 
@@ -116,4 +121,15 @@ test('the private report reflects the same verified hotel and opt-out without ch
   const report=createReportHandler({passcode:'test',sessionSecret:secret,getStore:()=>s.store,now:()=>now});
   const html=await(await report(new Request('https://example.test/captains?date=2026-12-19&baseshop=AMG',{headers:{cookie:sessionCookie(secret,now)}}))).text();
   assert.match(html,/700 Aliceanna Street/);assert.match(html,/Texting opted out/);assert.match(html,/Attended/);assert.doesNotMatch(html,/2025550101|phoneHash/);
+});
+
+
+test('undated existing registrations acquire the latest verified invitation date while explicit other event dates remain unchanged',async()=>{
+ const s=setup([outbound(),inbound('1')]);const key=guestKey('undated');s.records.set(key,{name:'Older undated guest',addedAt:'2026-12-07T00:00:00Z',phoneHash:phoneHash(secret,guestPhone)});
+ // Include the added existing row in the fixture's conditional version model.
+ const get=s.store.getWithMetadata;s.store.getWithMetadata=async k=>k===key?{data:structuredClone(s.records.get(k)),etag:'existing-undated'}:get(k);
+ const set=s.store.setJSON;s.store.setJSON=async(k,v,o)=>{if(k===key){assert.equal(o.onlyIfMatch,'existing-undated');s.records.set(k,v);return{modified:true}}return set(k,v,o)};
+ await s.sync({store:s.store,eventDate:'2026-12-19'});assert.equal(s.records.get(key).booking.date,'2026-12-19');assert.equal(s.records.get(guestKey('guest17')).booking,undefined);
+ const other=outbound('AClater22',body('December 22, 2026'),'2026-12-15T23:00:00Z');
+ assert.equal(verifiedGuestUpdate({addedAt:'2026-12-07T00:00:00Z'},timeline([outbound(),other]),'2026-12-19'),null);
 });

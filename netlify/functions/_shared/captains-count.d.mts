@@ -31,6 +31,7 @@ export function createBookingStatusHandler(options: {
   now?: () => number;
 }): (req: Request) => Promise<Response>;
 export function createQuoReplyHandler(options: {
+  phoneNumberId?: string;
   webhookKey?: string;
   sessionSecret?: string;
   getStore: () => unknown;

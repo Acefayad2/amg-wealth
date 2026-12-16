@@ -173,3 +173,12 @@ The existing count-only guest form now stores the same private HMAC phone digest
 Reply reconciliation retains the original numeric choice and interprets “2” as not attending only when the actual matched invitation explicitly instructs that response. Older rescheduling invitations retain their follow-up meaning.
 
 Exact `confirm` replies (case-insensitive, outer whitespace ignored) also count as confirmation, using the same guest/date/sender boundaries. Invitation wording is unchanged; partial phrases such as `not confirm` do not confirm attendance.
+
+### Server-side automatic reply receiver (prepared, not connected)
+`/api/captains-quo-reply` accepts a verified signed `message.received` event from Quo for the configured AMG inbox and a single guest recipient. It recognizes 1/confirm and invitation-specific decline 2, preserves untouched fields with conditional writes, rejects older replies and repeat events, and separately records STOP/START. This updates private saved status without an open browser. The portal's existing polling refreshes the displayed saved result.
+
+The receiver supports the documented modern Standard Webhooks signature (`whsec_` key) and the legacy Quo UI HMAC signature (base64 key), using the exact raw request body and five-minute tolerance. A legacy signature cannot be substituted for a modern key or vice versa. Preview deployments cannot receive production events.
+
+Activation remains pending: create/reuse one Quo incoming-message subscription scoped to AMG number PNqGQouhRT with URL `https://anointedmoneygroup.com/api/captains-quo-reply`, then save its signing key as production/function-only `AMG_QUO_WEBHOOK_KEY` in the existing Netlify site. This is a new signing credential and needs the owner's explicit approval before connection/storage. Do not rotate an existing API key or alter other inboxes. Inspect the received-event delivery log and perform the phone-5111 1→green/2→red test with the portal closed before claiming automatic operation. No additional invitations or old-booking backfill are triggered.
+
+Validation: 330 tests, typecheck/build. Covers both documented signature/payload families, incoming-only inbox and one-recipient boundaries, out-of-order events, STOP/START, duplicate delivery, and conditional-write conflict retry. Tests do not establish that a Quo subscription is active.

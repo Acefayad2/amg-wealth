@@ -16,7 +16,7 @@ function setup({ user = { id: "admin" }, profile = null, profileResult = null, a
   let signOutCalls = 0;
   const fields = Object.fromEntries([
     "#startup-view", "#auth-view", "#app", "#startup-title", "#startup-status",
-    "#startup-error-actions", "#login-error", "#account-profile", "#account-name", "#account-email", "#account-avatar", "#captains-list",
+    "#startup-error-actions", "#login-error", "#account-profile", "#account-name", "#account-email", "#account-avatar", "#captains-list", "#captains-sync-status",
   ].map((selector) => [selector, { hidden: selector !== "#startup-view", textContent: "", replaceChildren() { this.textContent = ""; } }]));
   const context = {
     authClient: { from: () => ({ select: () => {

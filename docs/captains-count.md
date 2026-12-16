@@ -126,3 +126,35 @@ accepts only 1, 2, or 3 sent to the AMG number after a recorded booking. It
 displays Confirmed, Needs reschedule, or Not attending respectively. It does
 not modify the HighLevel appointment or SOS spreadsheet. A coordinator still
 handles rescheduling and declined attendance in HighLevel.
+
+## Event-scoped Quo reconciliation — December 15, 2026
+
+AMG Communications now has an Event date filter and **Sync text replies** action
+in Captains Tracker. Refresh also checks replies for that selected date, and the
+open, visible tracker checks once per minute. This reads the existing AMG Quo
+inbox through the server using API version `2026-03-30`; it never sends, retries,
+or backfills an SMS. No webhook or signing-secret change is required.
+
+The sync matches only existing, unexpired Captains-form records using their
+keyed phone digest. It does not import Quo contacts or raw phone numbers. An
+invitation must use the known workshop message with an explicit date/year; the
+provider sender, inbox and single-recipient mapping must match AMG. The selected
+date is exact, so December 19 invitations cannot change December 17/22 guests.
+The latest original or resent invitation supplies the text, location and real
+provider delivery state. Sent and delivered remain distinct. Expand Invitation
+to see the unchanged text and its actual address; the December 19 resend names
+Baltimore Marriott Waterfront, 700 Aliceanna Street, Baltimore, MD 21202.
+
+Only actual received `1`, `2` or `3` replies following a dated, accepted invitation
+are applied. The most recent accepted invitation before the reply determines
+its event. Resending for the same event does not clear an existing confirmation.
+STOP is displayed separately from attendance; attendance records are untouched.
+Missing, failed or incomplete provider history keeps existing replies and shows
+an error, rather than resetting everyone to no reply. Conditional ETag writes
+withhold a changed record if another writer wins; Refresh can check it again.
+
+This is reconciliation on an authenticated tracker view, not an assertion that
+Quo webhooks are configured or that every provider-accepted message was delivered.
+The standalone `/captains` report reads the same reconciled replies. Manual-form
+records without a matching digest remain separate and do not acquire a text
+receipt merely because another person has a similar name.

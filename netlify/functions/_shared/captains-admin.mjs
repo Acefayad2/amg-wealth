@@ -1,4 +1,5 @@
 import { eventDay, isExpired, team } from './captains-count.mjs';
+import { guestExclusionReason, uniqueVisits } from './bom-board.mjs';
 
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'cache-control': 'private, no-store' } });
 const GUEST_ID = /^guests\/[a-f0-9]{64}$/;
@@ -14,11 +15,13 @@ async function records(store, now) {
     for (let index = 0; index < page.length; index++) {
       const guest = guests[index];
       if (!guest || isExpired(guest, now)) continue;
-      items.push({ id: page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), eventDate: eventDay(guest), response: guest.response?.choice || null, responseMeaning: guest.response?.meaning || null, responseAt: guest.response?.receivedAt || null, smsOptedOut: guest.smsOptedOut === true, attendance: attendance[index]?.status || 'pending', source: guest.source || 'form', invitation: guest.booking?.source === 'quo_sync' ? { body: guest.booking.body, venue: guest.booking.venue, time: guest.booking.time, status: guest.booking.status, sentAt: guest.booking.sentAt } : null });
+      const testReason = guestExclusionReason(guest);
+      items.push({ id: page[index].key, identity: guest.phoneHash || page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), day: eventDay(guest), response: guest.response?.choice || null, responseMeaning: guest.response?.meaning || null, responseAt: guest.response?.receivedAt || '', optedOut: guest.smsOptedOut === true, attendance: attendance[index]?.status || 'pending', attendanceAt: attendance[index]?.updatedAt || '', source: guest.source || 'form', isTest: !!testReason, testReason, invitation: guest.booking?.source === 'quo_sync' ? { body: guest.booking.body, venue: guest.booking.venue, time: guest.booking.time, status: guest.booking.status, sentAt: guest.booking.sentAt } : null });
     }
   }
-  items.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || a.name.localeCompare(b.name));
-  return items;
+  const present = ({ identity, day, optedOut, attendanceAt, ...item }) => ({ ...item, eventDate: day, smsOptedOut: optedOut });
+  const sort = rows => rows.map(present).sort((a,b) => b.eventDate.localeCompare(a.eventDate) || a.name.localeCompare(b.name));
+  return { guests: sort(items), canonicalGuests: sort(uniqueVisits(items.filter(item => !item.isTest))), checkedAt: new Date(now).toISOString() };
 }
 
 export function createAdminCaptainsHandler({ authenticate, getStore, syncReplies, now = () => Date.now() }) {
@@ -26,7 +29,7 @@ export function createAdminCaptainsHandler({ authenticate, getStore, syncReplies
     try {
       const admin = await authenticate(req);
       const store = getStore();
-      if (req.method === 'GET') return json({ guests: await records(store, now()) });
+      if (req.method === 'GET') return json(await records(store, now()));
       if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
       const length = Number(req.headers.get('content-length'));
       if (length > 4096) return json({ error: 'Request too large.' }, 413);
@@ -35,7 +38,7 @@ export function createAdminCaptainsHandler({ authenticate, getStore, syncReplies
         if (!syncReplies) return json({ error: 'Reply sync is available on the live AMG portal only.' }, 503);
         try {
           const sync = await syncReplies({ store, eventDate: input.eventDate });
-          return json({ sync, guests: await records(store, now()) });
+          return json({ sync, ...await records(store, now()) });
         } catch (error) {
           return json({ error: error.message || 'Quo replies could not be verified. Existing replies were kept.' }, error.status === 400 ? 400 : 503);
         }

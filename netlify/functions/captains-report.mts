@@ -1,9 +1,12 @@
 import { getDeployStore, getStore } from '@netlify/blobs';
 import type { Config, Context } from '@netlify/functions';
-import { createReportHandler, STORE_NAME } from './_shared/captains-count.mjs';
+import { STORE_NAME } from './_shared/captains-count.mjs';
+import { createBoardHandler } from './_shared/bom-board-page.mjs';
+import { canonicalCaptainsRedirect } from './_shared/captains-route.mjs';
 
 export default async function captainsReport(req: Request, context: Context) {
-  return createReportHandler({
+  if (req.method === 'GET') return canonicalCaptainsRedirect(req);
+  return createBoardHandler({
     passcode: Netlify.env.get('AMG_CAPTAINS_REPORT_PASSCODE'),
     sessionSecret: Netlify.env.get('AMG_SESSION_SECRET'),
     getStore: () => context.deploy.context === 'production'

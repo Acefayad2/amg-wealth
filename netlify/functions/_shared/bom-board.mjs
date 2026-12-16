@@ -5,16 +5,20 @@ const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const DAY = /^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const legacyFixtures = new Set(['Fictional Captains QA Date19B']);
 
+export function guestExclusionReason(record) {
+  if (record.isTest === true) return 'Test record';
+  if (legacyFixtures.has(record.name)) return 'Legacy test record';
+  if (record.name === 'Jacob Fayad' && record.source === 'manual_form' && record.team === 'ACE' && eventDay(record) === '2026-12-19') return 'Owner acceptance test';
+  return null;
+}
+
 export async function readBoardGuests(store, now = Date.now()) {
   const { blobs } = await store.list({ prefix: 'guests/' });
   const guests = [];
   for (let start = 0; start < blobs.length; start += 30) {
     await Promise.all(blobs.slice(start, start + 30).map(async ({ key }) => {
       const record = await store.get(key, { type: 'json' });
-      if (!record || isExpired(record, now) || record.isTest === true || legacyFixtures.has(record.name)) return;
-      // The owner-only entry below was created solely for the Dec 16 SMS acceptance test.
-      // Preserve its tracker record and replies without crediting it as an invited guest.
-      if (record.name === 'Jacob Fayad' && record.source === 'manual_form' && record.team === 'ACE' && eventDay(record) === '2026-12-19') return;
+      if (!record || isExpired(record, now) || guestExclusionReason(record)) return;
       const attendance = await store.get(`attendance/${key.slice(7)}`, { type: 'json' });
       guests.push({
         // Keys and phone digests are used only for server-side de-duplication.
@@ -40,7 +44,7 @@ export function replyStatus(guest) {
   return { tone: 'pending', label: guest.response === '2' ? 'Needs follow-up' : 'No text reply yet' };
 }
 
-function uniqueVisits(guests) {
+export function uniqueVisits(guests) {
   const visits = new Map();
   for (const guest of guests) {
     const key = JSON.stringify([guest.day, guest.identity]);

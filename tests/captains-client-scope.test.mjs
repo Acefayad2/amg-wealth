@@ -6,9 +6,10 @@ const source=fs.readFileSync(new URL('../src/admin.mjs',import.meta.url),'utf8')
 const functions=source.slice(source.indexOf('async function loadCaptains('),source.indexOf('\nfunction showStartup('));
 function fixture(api){
  const fields=new Map();const state={guests:[],date:'2026-12-19',loading:false,syncing:false,requestId:0};let calls=0;
- const scope={AbortController,Date,Intl,state,lookup:id=>{if(!fields.has(id))fields.set(id,{textContent:'',hidden:true,setAttribute(){}});return fields.get(id)},api:async(...args)=>{calls++;return api(...args)},render:()=>{}};
+ const timers=new Map();let timerId=0;
+ const scope={AbortController,Date,Intl,state,setTimeout:callback=>{const id=++timerId;timers.set(id,callback);return id},clearTimeout:id=>timers.delete(id),lookup:id=>{if(!fields.has(id))fields.set(id,{textContent:'',hidden:true,setAttribute(){}});return fields.get(id)},api:async(...args)=>{calls++;return api(...args)},render:()=>{}};
  vm.runInNewContext(`let accountUserId='owner';const captainsState=this.state;const $=this.lookup;const captainsApi=this.api;const renderCaptains=this.render;const captainsDate=d=>d;${functions};this.load=loadCaptains;this.sync=syncCaptains;this.retire=()=>{accountUserId='another';captainsState.requestId++;captainsState.controller?.abort();captainsState.guests=[];captainsState.loading=false;captainsState.syncing=false};`,scope);
- return{...scope,fields,get calls(){return calls}};
+ return{...scope,fields,expire:()=>[...timers.values()].forEach(callback=>callback()),get calls(){return calls}};
 }
 
 test('a late private tracker list cannot render after the account scope retires',async()=>{
@@ -26,4 +27,18 @@ test('the real CRM startup request does not depend on a tracker-only cancellatio
  const scope={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'fixture-admin-token'}}})}},fetch:async(url,options)=>{request={url,options};return{ok:true,json:async()=>({contacts:[],groups:[]})}}};
  vm.runInNewContext(`const authClient=this.authClient;${apiSource};this.call=api`,scope);
  await scope.call();assert.equal(request.url,'/api/admin/crm');assert.equal(request.options.method,'GET');assert.equal(request.options.signal,undefined);
+});
+
+test('a normal refresh reads saved canonical guests once without Quo reconciliation',async()=>{
+ let body;
+ const s=fixture(input=>{body=input;return {guests:[{name:'Test record'}],canonicalGuests:[{name:'Real guest'}],checkedAt:'2026-12-16T16:00:00Z'}});
+ await s.load(true);
+ assert.equal(body,undefined);assert.equal(s.calls,1);assert.equal(s.state.guests[0].name,'Real guest');assert.equal(s.state.rawGuests[0].name,'Test record');assert.equal(s.state.checkedAt,'2026-12-16T16:00:00Z');
+});
+
+test('a stalled saved-record read preserves prior data and explicitly marks it stale',async()=>{
+ const s=fixture((body,signal)=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('aborted')))));
+ s.state.guests=[{name:'Last verified guest'}];s.state.checkedAt='2026-12-16T16:00:00Z';
+ const pending=s.load();s.expire();await pending;
+ assert.equal(s.state.guests[0].name,'Last verified guest');assert.match(s.state.lastError,/timed out/);assert.equal(s.state.loading,false);assert.equal(s.fields.get('#captains-error').hidden,false);
 });

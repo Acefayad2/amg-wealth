@@ -214,7 +214,7 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
         const existing = await store.get(guestKey(contactId), { type: 'json' });
         if (existing && eventDay(existing) === selectedEventDate && !isExpired(existing, now())) return json({ status: 'already_counted' });
       }
-      const result = await store.setJSON(key, { team: baseshop, addedAt: new Date(now()).toISOString(), ...(manual ? { source: 'manual_form' } : {}), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret && !manual ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      const result = await store.setJSON(key, { team: baseshop, addedAt: new Date(now()).toISOString(), ...(manual ? { source: 'manual_form' } : {}), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
       if (!result.modified && selectedEventDate) {
         const current = await store.get(key, { type: 'json' });
         if (current && current.eventDate !== selectedEventDate) {

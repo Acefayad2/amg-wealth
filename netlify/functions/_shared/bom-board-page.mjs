@@ -9,7 +9,9 @@ const attendanceLabel = status => status === 'attended' ? 'Attended' : status ==
 const link = (month, bom, metric = 'invited', group = '') => `${BOARD_PATH}?${new URLSearchParams({ month, ...(bom ? { bom } : {}), rank: metric, ...(group ? { team: group } : {}) })}${bom ? '#event-guests' : ''}`;
 const HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store',
-  'x-robots-tag': 'noindex, nofollow, noarchive', 'referrer-policy': 'no-referrer',
+  // Keep the origin on same-site form posts; no-referrer can serialize it as
+  // "null" in browsers. Cross-origin destinations still receive no referrer.
+  'x-robots-tag': 'noindex, nofollow, noarchive', 'referrer-policy': 'same-origin',
   'x-content-type-options': 'nosniff',
   'content-security-policy': "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };

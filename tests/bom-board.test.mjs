@@ -111,12 +111,15 @@ test('unauthenticated and expired sessions reveal no guest data and do not read 
 
 test('existing team passcode issues the existing signed private cookie, rejects wrong codes and forged origins', async () => {
   const handler = createBoardHandler({ passcode: 'fixture-passcode', sessionSecret: secret, getStore: () => null, now: () => now });
+  const login = await handler(new Request(base));
+  assert.equal(login.headers.get('referrer-policy'), 'same-origin', 'browser form posts retain their same-origin identity without leaking referrers to other sites');
   const request = (body, origin = 'https://anointedmoneygroup.com') => new Request(base, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin }, body });
   assert.equal((await handler(request('passcode=wrong'))).status, 401);
   const result = await handler(request('passcode=fixture-passcode'));
   assert.equal(result.status, 303); assert.equal(result.headers.get('location'), '/bom-guests');
   assert.match(result.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
   assert.equal((await handler(request('passcode=fixture-passcode', 'https://other.example'))).status, 403);
+  assert.equal((await handler(request('passcode=fixture-passcode', 'null'))).status, 403);
   assert.equal((await handler(request('passcode=' + 'a'.repeat(2050)))).status, 413);
 });
 

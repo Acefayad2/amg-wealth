@@ -96,17 +96,21 @@ export function createCaptainsSync({ apiKey, phoneNumberId, fromNumber, sessionS
     if (!sessionSecret) throw new Error('The private tracker connection is not configured.');
     const { blobs } = await store.list({ prefix: 'guests/' });
     const eligible = [];
-    for (const blob of blobs) {
-      const record = await store.get(blob.key, { type: 'json' });
-      if (/^guests\/[a-f0-9]{64}$/.test(blob.key) && record?.source !== 'manual_form' && /^[a-f0-9]{64}$/.test(record?.phoneHash || '')
-        && eventDay(record) === eventDate && !isExpired(record, now())) eligible.push({ key: blob.key, hash: record.phoneHash });
+    for (let start = 0; start < blobs.length; start += 50) {
+      const batch = blobs.slice(start, start + 50);
+      const records = await Promise.all(batch.map(blob => store.get(blob.key, { type: 'json' })));
+      for (let index = 0; index < batch.length; index++) {
+        const record = records[index], blob = batch[index];
+        if (/^guests\/[a-f0-9]{64}$/.test(blob.key) && record?.source !== 'manual_form' && /^[a-f0-9]{64}$/.test(record?.phoneHash || '')
+          && eventDay(record) === eventDate && !isExpired(record, now())) eligible.push({ key: blob.key, hash: record.phoneHash });
+      }
     }
     if (!eligible.length) return { eventDate, matched: 0, updated: 0, conflicts: 0, checkedAt: new Date(now()).toISOString() };
     const history = await readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, request, now });
-    const groups = new Map();
+    const groups = new Map(), eligibleHashes = new Set(eligible.map(item => item.hash));
     for (const message of history) {
       const hash = phoneHash(sessionSecret, message.participant);
-      if (!eligible.some(item => item.hash === hash)) continue;
+      if (!eligibleHashes.has(hash)) continue;
       if (!groups.has(hash)) groups.set(hash, []);
       groups.get(hash).push(message);
     }

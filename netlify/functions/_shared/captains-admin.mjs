@@ -14,7 +14,7 @@ async function records(store, now) {
     for (let index = 0; index < page.length; index++) {
       const guest = guests[index];
       if (!guest || isExpired(guest, now)) continue;
-      items.push({ id: page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), eventDate: eventDay(guest), response: guest.response?.choice || null, responseAt: guest.response?.receivedAt || null, smsOptedOut: guest.smsOptedOut === true, attendance: attendance[index]?.status || 'pending', source: guest.source || 'form', invitation: guest.booking?.source === 'quo_sync' ? { body: guest.booking.body, venue: guest.booking.venue, time: guest.booking.time, status: guest.booking.status, sentAt: guest.booking.sentAt } : null });
+      items.push({ id: page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), eventDate: eventDay(guest), response: guest.response?.choice || null, responseMeaning: guest.response?.meaning || null, responseAt: guest.response?.receivedAt || null, smsOptedOut: guest.smsOptedOut === true, attendance: attendance[index]?.status || 'pending', source: guest.source || 'form', invitation: guest.booking?.source === 'quo_sync' ? { body: guest.booking.body, venue: guest.booking.venue, time: guest.booking.time, status: guest.booking.status, sentAt: guest.booking.sentAt } : null });
     }
   }
   items.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || a.name.localeCompare(b.name));

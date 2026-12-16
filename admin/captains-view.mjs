@@ -3,7 +3,7 @@ export const captainsDate = value => value === 'unknown' ? 'Date pending' : new 
 export function captainsReply(guest) {
   if (guest.smsOptedOut) return { tone: 'follow-up', label: 'Texting opted out' };
   return guest.response === '1' ? { tone: 'confirmed', label: 'Confirmed by text' }
-    : guest.response === '3' ? { tone: 'declined', label: 'Not attending' }
+    : (guest.response === '3' || guest.responseMeaning === 'declined') ? { tone: 'declined', label: 'Not attending' }
       : { tone: 'follow-up', label: guest.response === '2' ? 'Needs follow-up · reschedule' : 'Needs follow-up · no reply' };
 }
 export function captainsRow(guest, busyId = null) {

@@ -1,0 +1,85 @@
+import { licensingProgress, licensingSteps, stepDone } from '../licensing-progress/steps.js';
+
+export const DIGEST_FROM = 'Anointed Money Group <no-reply@auth.anointedmoneygroup.com>';
+export const DIGEST_TO = 'simiaji@amgfinancialagency.com';
+export const DIGEST_STORE = 'amg-licensing-digest-v1';
+const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export function easternDay(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map(p => [p.type, p.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, month: `${parts.year}-${parts.month}`, hour: Number(parts.hour) };
+}
+
+export function licensingDigest(people, now = Date.now()) {
+  const local = easternDay(now);
+  const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'America/New_York' }).format(new Date(now));
+  const unique = new Map();
+  for (const person of people) {
+    const created = new Date(person.created_at).getTime();
+    if (!Number.isFinite(created) || created > now || easternDay(created).month !== local.month) continue;
+    if (licensingProgress(person).current < 0 || !person.id) continue;
+    unique.set(person.id, person);
+  }
+  const rows = [...unique.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const intro = `${rows.length} ${rows.length === 1 ? 'person' : 'people'} added in ${monthLabel} still in progress. Fully completed people and earlier months are excluded.`;
+  const sections = rows.map(person => {
+    const progress = licensingProgress(person);
+    const completed = licensingSteps.filter(step => stepDone(person, step)).map(step => step.label);
+    const track = { life: 'Life', health: 'Health', both: 'Life + Health' }[person.track] || 'Licensing';
+    const notes = [
+      `${track} · ${progress.label} · ${progress.percent}% complete`,
+      `Completed: ${completed.join(', ') || 'No steps marked complete yet'}`,
+      person.exam_date ? `Exam: ${person.exam_date}${person.exam_time ? ` at ${person.exam_time} Eastern` : ' (time not recorded)'}` : person.exam_status === 'scheduled' || person.exam_status === 'rescheduled' ? 'Exam marked booked; date not recorded.' : 'Exam date not recorded.',
+      person.next_action ? `Next action: ${person.next_action}` : `Next action: ${licensingSteps[progress.current].help}`,
+      person.blocker ? `Blocker: ${person.blocker}` : '',
+      person.follow_up_date ? `Follow up: ${person.follow_up_date}` : '',
+    ].filter(Boolean);
+    return { name: String(person.name || 'Name pending'), notes };
+  });
+  return { day: local.day, month: local.month, count: rows.length,
+    subject: `AMG licensing update · ${local.day} · ${monthLabel}`,
+    text: `Hi Simi,\n\n${intro}\n\n${sections.length ? sections.map(row => `${row.name}\n${row.notes.join('\n')}`).join('\n\n') : 'No incomplete licensing records added this month.'}\n\nView and update the licensing pipeline: https://anointedmoneygroup.com/admin/\n\nThe report starts a fresh monthly cohort on the 1st. Historical records are preserved.\nAMG`,
+    html: `<!doctype html><html lang="en"><body style="margin:0;background:#f2f5ef;color:#173b2b;font-family:Arial,sans-serif"><main style="max-width:650px;margin:0 auto;padding:28px"><div style="padding:28px;background:#153d2d;color:#fff;border-radius:20px"><p style="margin:0 0 10px;font-size:12px;letter-spacing:1px">ANOINTED MONEY GROUP</p><h1 style="margin:0;font-size:27px">${escape(monthLabel)} licensing update</h1><p style="margin:12px 0 0;color:#dbe8d7">${escape(local.day)} · Prepared for Simi</p></div><p style="line-height:1.6;margin:24px 0">${escape(intro)}</p>${sections.length ? sections.map(row => `<section style="padding:24px;margin:0 0 16px;border-radius:18px;background:#fff"><h2 style="font-size:20px;margin:0 0 12px">${escape(row.name)}</h2>${row.notes.map(note => `<p style="font-size:14px;line-height:1.6;margin:8px 0">${escape(note)}</p>`).join('')}</section>`).join('') : '<p>No incomplete licensing records added this month.</p>'}<p><a href="https://anointedmoneygroup.com/admin/" style="color:#17492e;font-weight:bold">Open licensing pipeline</a></p><p style="font-size:12px;line-height:1.6;color:#5b6d5e">The report starts a fresh monthly cohort on the 1st. Historical records are preserved. This email contains no guest contact lists or phone numbers.</p></main></body></html>`,
+  };
+}
+
+export function createLicensingDigestJob({ getPeople, getStore, apiKey, production = true, send = fetch, now = () => Date.now() }) {
+  return async () => {
+    const local = easternDay(now());
+    if (!production) return { status: 'preview_disabled' };
+    if (local.hour !== 9) return { status: 'not_due' };
+    if (!apiKey) return { status: 'not_configured' };
+    const store = getStore(), key = `daily/${local.day}`;
+    let record = await store.get(key, { type: 'json' });
+    if (record?.status === 'sent') return { status: 'already_sent', day: local.day, emailId: record.emailId };
+    if (record?.status === 'rejected') return { status: 'needs_review', day: local.day };
+    if (!record) {
+      let report;
+      try { report = licensingDigest(await getPeople(new Date(now()).toISOString()), now()); }
+      catch { return { status: 'read_failed', day: local.day }; }
+      const reservation = await store.setJSON(key, { status: 'pending', report }, { onlyIfNew: true });
+      if (!reservation.modified) { record = await store.get(key, { type: 'json' }); }
+      else record = { status: 'pending', report };
+    }
+    if (record?.status === 'sent') return { status: 'already_sent', day: local.day, emailId: record.emailId };
+    if (record?.status !== 'pending' || record.report?.day !== local.day) return { status: 'needs_review', day: local.day };
+    // Freeze the first payload so a timed-out request can retry the same provider key safely.
+    const report = record.report;
+    try {
+      const response = await send('https://api.resend.com/emails', {
+        method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'idempotency-key': `amg-simi-licensing/${local.day}` },
+        body: JSON.stringify({ from: DIGEST_FROM, to: [DIGEST_TO], subject: report.subject, text: report.text, html: report.html }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const receipt = await response.json().catch(() => ({}));
+      if (!response.ok || typeof receipt.id !== 'string' || !receipt.id.trim()) {
+        if (response.status >= 400 && response.status < 500 && ![409, 429].includes(response.status)) {
+          await store.setJSON(key, { status: 'rejected', day: local.day, providerStatus: response.status });
+          return { status: 'needs_review', day: local.day, providerStatus: response.status };
+        }
+        return { status: 'retry_pending', day: local.day };
+      }
+      await store.setJSON(key, { status: 'sent', day: local.day, count: report.count, emailId: receipt.id, acceptedAt: new Date(now()).toISOString() });
+      return { status: 'sent', day: local.day, count: report.count, emailId: receipt.id };
+    } catch { return { status: 'retry_pending', day: local.day }; }
+  };
+}

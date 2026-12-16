@@ -27,8 +27,24 @@
     <section id="board" hidden>
       <div class="summary"><div><span id="session-date"></span><strong id="session-state"></strong></div><span id="updated"></span></div>
       <div id="goals" class="goals"></div>
-      <div class="ranking"><div class="ranking-head"><span>#</span><span>Agent</span><span>Calls</span><span>Appts</span><span>Guests</span></div><div id="ranking-rows"></div></div>
-      <p class="footnote">Calls and outcomes are reported by agents. This board refreshes every 30 seconds.</p>
+      <div class="ranking">
+        <div class="ranking-toolbar">
+          <h2>Standings</h2>
+          <label>Rank by <select id="rank-by">
+            <option value="score">Combined score</option>
+            <option value="appointments">Appointments</option>
+            <option value="conversion">Appointment rate</option>
+            <option value="guests">Office guests</option>
+            <option value="field_training">Field training</option>
+            <option value="office_invites">Office invites</option>
+            <option value="recruiting_interviews">Recruiting interviews</option>
+            <option value="calls">Calls</option>
+          </select></label>
+        </div>
+        <div class="ranking-head"><span>#</span><span>Agent</span><span>Calls</span><span>Appts</span><span>Rate</span><span>Guests</span></div>
+        <div id="ranking-rows"></div>
+      </div>
+      <p class="footnote">Score: 1 per call · 10 per appointment · 6 per guest · 3 per Field Training, office invite, or interview · up to 25 for appointment rate. Calls and outcomes are reported by agents. This board refreshes every 30 seconds.</p>
     </section>
   </main>
 </body>

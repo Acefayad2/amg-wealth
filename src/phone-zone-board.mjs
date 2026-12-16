@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { appointmentConversion, phoneZoneScore, rankPhoneZone } from './phone-zone-ranking.mjs';
 
 const byId = (id) => document.getElementById(id);
 const status = byId('status');
@@ -9,6 +10,7 @@ const fullscreen = byId('fullscreen');
 const sessionId = new URLSearchParams(location.search).get('session');
 let client;
 let loading = false;
+let currentBoard;
 
 function text(tag, value, className) {
   const node = document.createElement(tag);
@@ -26,6 +28,7 @@ function showLogin(message = '') {
 }
 
 function showBoard(data) {
+  currentBoard = data;
   login.hidden = true;
   board.hidden = false;
   signOut.hidden = false;
@@ -54,17 +57,26 @@ function showBoard(data) {
     goals.append(tile);
   }
 
+  renderRanking(data.leaderboard);
+}
+
+function renderRanking(entries) {
   const ranking = byId('ranking-rows');
   ranking.replaceChildren();
-  if (!data.leaderboard.length) {
+  if (!entries.length) {
     ranking.append(text('p', 'No calls counted yet.', 'empty'));
     return;
   }
-  for (const [index, entry] of data.leaderboard.entries()) {
+  for (const [index, entry] of rankPhoneZone(entries, byId('rank-by').value).entries()) {
     const row = text('div', '', 'ranking-row');
-    for (const value of [index + 1, entry.name, entry.calls, entry.appointments, entry.guests]) {
+    row.append(text('span', index + 1));
+    const identity = text('span', entry.name, 'agent');
+    identity.append(text('small', `${phoneZoneScore(entry)} points`));
+    identity.append(text('small', `FT ${entry.field_training} · Office ${entry.office_invites} · RI ${entry.recruiting_interviews}`));
+    identity.append(text('small', `No answer ${entry.not_answered} · Follow up ${entry.follow_ups}`));
+    row.append(identity);
+    for (const value of [entry.calls, entry.appointments, `${Math.round(appointmentConversion(entry) * 100)}%`, entry.guests])
       row.append(text('span', value));
-    }
     ranking.append(row);
   }
 }
@@ -118,5 +130,6 @@ signOut.addEventListener('click', async () => {
   showLogin();
 });
 fullscreen.addEventListener('click', () => document.documentElement.requestFullscreen?.());
+byId('rank-by').addEventListener('change', () => { if (currentBoard) renderRanking(currentBoard.leaderboard); });
 setInterval(() => { if (!board.hidden) void refresh(); }, 30_000);
 void start();

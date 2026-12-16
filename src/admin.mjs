@@ -30,7 +30,7 @@ const inquiryState = { records: [], total: 0, page: 1, pageSize: 25, loading: fa
 let licensingDeletePerson = null;
 const licensingState = { people: [], learners: [], total: 0, tracked: 0, unlicensed: 0, licensed: 0, eoCompleted: 0, appointed: 0, followUpsDue: 0, category: "all", page: 1, pageSize: 25, query: "", status: "", loading: false, error: "", requestId: 0, controller: null, preview: false };
 const learningProgressState = { learners: [], total: 0, page: 1, pageSize: 25, loading: false, error: "", requestId: 0, controller: null };
-const captainsState = { guests: [], month: "", date: "", loading: false, syncing: false, busyId: null, requestId: 0, controller: null };
+const captainsState = { guests: [], rawGuests: [], includeRecords: false, checkedAt: null, lastError: null, month: "", date: "", loading: false, syncing: false, busyId: null, requestId: 0, controller: null };
 let learningProgressTimer = null;
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 const initials = (name) => String(name || "?").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
@@ -392,11 +392,12 @@ async function captainsApi(body, signal) {
 const captainsMonth = value => value === 'unknown' ? 'unknown' : value.slice(0, 7);
 
 function renderCaptains() {
-  const months = [...new Set(captainsState.guests.map(guest => captainsMonth(guest.eventDate)))].sort((a, b) => a === 'unknown' ? 1 : b === 'unknown' ? -1 : b.localeCompare(a));
+  const displayGuests = captainsState.includeRecords ? captainsState.rawGuests : captainsState.guests;
+  const months = [...new Set(displayGuests.map(guest => captainsMonth(guest.eventDate)))].sort((a, b) => a === 'unknown' ? 1 : b === 'unknown' ? -1 : b.localeCompare(a));
   if (months.length && !months.includes(captainsState.month)) captainsState.month = months[0];
   $('#captains-month').innerHTML = months.length ? months.map(month => `<option value="${escapeHtml(month)}">${month === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))}</option>`).join('') : '<option value="">No event months yet</option>';
   $('#captains-month').value = captainsState.month;
-  const monthly = captainsState.guests.filter(guest => captainsMonth(guest.eventDate) === captainsState.month);
+  const monthly = displayGuests.filter(guest => captainsMonth(guest.eventDate) === captainsState.month);
   const days = [...new Set(monthly.map(guest => guest.eventDate))].sort();
   if (!days.includes(captainsState.date)) captainsState.date = days.includes('2026-12-19') ? '2026-12-19' : days[0] || '';
   $('#captains-date').innerHTML = days.length ? days.map(day => `<option value="${escapeHtml(day)}">${escapeHtml(captainsDate(day))}</option>`).join('') : '<option value="">No event dates yet</option>';
@@ -405,36 +406,47 @@ function renderCaptains() {
   $('#captains-month').disabled = captainsState.loading || captainsState.syncing;
   $('#sync-captains').disabled = captainsState.syncing || captainsState.loading || !captainsState.date || captainsState.date === 'unknown';
   const guests = monthly.filter(guest => guest.eventDate === captainsState.date);
-  $('#captains-summary').textContent = `${guests.length} ${guests.length === 1 ? 'guest' : 'guests'} for this event · records kept for six months`;
+  const canonicalCount = captainsState.guests.filter(guest => guest.eventDate === captainsState.date).length;
+  const recordCount = captainsState.rawGuests.filter(guest => guest.eventDate === captainsState.date).length;
+  $('#captains-summary').textContent = `${canonicalCount} ${canonicalCount === 1 ? 'guest' : 'guests'} for this event${captainsState.includeRecords ? ` · ${recordCount} admin records shown` : recordCount > canonicalCount ? ` · ${recordCount - canonicalCount} test or extra registration records excluded` : ''} · records kept for six months`;
+  const checked = captainsState.checkedAt ? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' }).format(new Date(captainsState.checkedAt)) : null;
+  $('#captains-freshness').textContent = captainsState.lastError ? `Update failed. ${checked ? `Showing records last checked ${checked}.` : 'Current records have not been verified.'} Retrying automatically.` : captainsState.loading ? `Updating saved records…${checked ? ` Last checked ${checked}.` : ''}` : checked ? `Live records · checked ${checked} · refreshes automatically` : 'Loading saved records…';
   $('#captains-list').innerHTML = guests.length ? guests.map(guest => captainsRow(guest, captainsState.busyId)).join('') : '<p class="empty">No guests for this event yet.</p>';
   $('#captains-list').setAttribute('aria-busy', String(captainsState.loading || captainsState.syncing));
 }
 
-async function loadCaptains(syncAfter = false) {
-  if (captainsState.loading || captainsState.syncing) return;
+async function loadCaptains() {
+  if (captainsState.loading || captainsState.syncing || captainsState.busyId) return;
   captainsState.loading = true;
   const requestId = ++captainsState.requestId;
   const owner = accountUserId;
   const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
   captainsState.controller = controller;
   $('#captains-error').hidden = true;
   $('#captains-list').setAttribute('aria-busy', 'true');
+  renderCaptains();
   try {
     const payload = await captainsApi(undefined, controller.signal);
     if (owner !== accountUserId || requestId !== captainsState.requestId) return;
-    captainsState.guests = payload.guests || [];
+    captainsState.rawGuests = payload.guests || [];
+    captainsState.guests = payload.canonicalGuests || payload.guests || [];
+    captainsState.checkedAt = payload.checkedAt || new Date().toISOString();
+    captainsState.lastError = null;
     renderCaptains();
   } catch (error) {
-    if (controller.signal.aborted || owner !== accountUserId || requestId !== captainsState.requestId) return;
-    $('#captains-error').textContent = error.message;
+    if ((controller.signal.aborted && !timedOut) || owner !== accountUserId || requestId !== captainsState.requestId) return;
+    captainsState.lastError = timedOut ? 'Saved guest records timed out.' : error.message;
+    $('#captains-error').textContent = captainsState.lastError;
     $('#captains-error').hidden = false;
   } finally {
+    clearTimeout(timeout);
     if (requestId === captainsState.requestId) {
       captainsState.loading = false;
       renderCaptains();
     }
   }
-  if (syncAfter && owner === accountUserId && requestId === captainsState.requestId) await syncCaptains();
 }
 
 async function syncCaptains() {
@@ -451,7 +463,10 @@ async function syncCaptains() {
   try {
     const payload = await captainsApi({ action: 'sync_replies', eventDate }, controller.signal);
     if (owner !== accountUserId || requestId !== captainsState.requestId) return;
-    captainsState.guests = payload.guests || [];
+    captainsState.rawGuests = payload.guests || [];
+    captainsState.guests = payload.canonicalGuests || payload.guests || [];
+    captainsState.checkedAt = payload.checkedAt || new Date().toISOString();
+    captainsState.lastError = null;
     const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(payload.sync.checkedAt));
     $('#captains-sync-status').textContent = `Checked ${captainsDate(eventDate)} at ${time} · ${payload.sync.matched} matched guest records${payload.sync.conflicts ? ` · ${payload.sync.conflicts} records changed during sync; refresh to check them` : ''}. No texts sent.`;
     renderCaptains();
@@ -489,6 +504,11 @@ function showLogin(message = "") {
   captainsState.controller?.abort();
   captainsState.requestId++;
   captainsState.guests = [];
+  captainsState.rawGuests = [];
+  captainsState.includeRecords = false;
+  captainsState.checkedAt = null;
+  captainsState.lastError = null;
+  $('#captains-show-records').checked = false;
   captainsState.month = '';
   captainsState.date = '';
   captainsState.loading = false;
@@ -1194,12 +1214,16 @@ $("#sign-out").addEventListener("click", async () => {
 $("#startup-retry").addEventListener("click", () => authClient ? verifyAdminSession() : init());
 $("#startup-sign-in").addEventListener("click", () => showLogin());
 document.querySelectorAll("[data-admin-view]").forEach((button) => button.addEventListener("click", () => showAdminView(button.dataset.adminView)));
-$('#refresh-captains').addEventListener('click', () => loadCaptains(true));
+$('#refresh-captains').addEventListener('click', () => loadCaptains());
+$('#captains-show-records').addEventListener('change', event => { captainsState.includeRecords = event.target.checked; renderCaptains(); });
 $('#sync-captains').addEventListener('click', () => syncCaptains());
 $('#captains-date').addEventListener('change', event => { captainsState.date = event.target.value; $('#captains-sync-status').textContent = ''; renderCaptains(); });
 setInterval(() => {
-  if (accountUserId && document.visibilityState === 'visible' && !$('#captains-view').hidden) void syncCaptains();
-}, 60000);
+  if (accountUserId && document.visibilityState === 'visible' && !$('#captains-view').hidden) void loadCaptains();
+}, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (accountUserId && document.visibilityState === 'visible' && !$('#captains-view').hidden) void loadCaptains();
+});
 $('#captains-month').addEventListener('change', event => { captainsState.month = event.target.value; $('#captains-sync-status').textContent = ''; renderCaptains(); });
 $('#captains-list').addEventListener('change', async event => {
   const select = event.target.closest('[data-captains-id]');
@@ -1445,7 +1469,7 @@ $("#contact-form").addEventListener("submit", async (event) => {
 
 const guestChatUI = mountGuestChat({
   owner: () => accountUserId,
-  guestById: id => captainsState.guests.find(guest => guest.id === id),
+  guestById: id => captainsState.rawGuests.find(guest => guest.id === id) || captainsState.guests.find(guest => guest.id === id),
   ready: () => Boolean(state.dispatch_control?.individual_enabled && state.storage_verified && state.transport?.verified && state.transport?.enabled && !state.transport?.emergency_disabled),
   send: body => api(body),
   read: async (params, signal) => {

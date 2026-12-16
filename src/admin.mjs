@@ -45,6 +45,7 @@ async function api(body) {
     method: body ? "POST" : "GET",
     headers: { ...(body ? { "content-type": "application/json" } : {}), authorization: `Bearer ${token}` },
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "The CRM request failed.");

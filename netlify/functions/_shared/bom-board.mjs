@@ -103,8 +103,14 @@ export function boardModel(guests, params = new URLSearchParams(), now = Date.no
   const teams = [...new Set(selected.map(g => g.team))].sort();
   const baseshop = teams.includes(params.get('team')) ? params.get('team') : '';
   const visible = selected.filter(g => !baseshop || g.team === baseshop);
+  const monthlyInviters = ranking(monthly, 'invited');
+  const monthlyAttendance = ranking(monthly, 'attended');
   return { month, months, day, metric, baseshop,
     monthTotals: totals(monthly), monthRanking: ranking(monthly, metric),
+    monthHighlights: {
+      inviters: monthlyInviters.filter(row => row.invited > 0 && row.rank <= 3),
+      attendanceLeaders: monthlyAttendance.filter(row => row.leader),
+    },
     events: dates.map(date => {
       const group = monthly.filter(g => g.day === date);
       const leaders = ranking(group, 'invited').filter(row => row.leader);

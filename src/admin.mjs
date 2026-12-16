@@ -1,3 +1,4 @@
+import { mountGuestChat } from "../admin/guest-chat.mjs";
 import { captainsDate, captainsRow } from "../admin/captains-view.mjs";
 import { easternDay, addDays, mondayOf, examTimeLabel } from "../admin/licensing-calendar.mjs";
 import { licensingReminderLinks, licensingGroupTextLink } from "../admin/licensing-reminders.mjs";
@@ -15,6 +16,7 @@ let startupBusy = false;
 let accountUserId = null;
 
 function renderAccountProfile(user, profile = null) {
+  if (accountUserId !== (user?.id || null)) $("#guest-chat-dialog")?.close?.();
   accountUserId = user?.id || null;
   $("#account-profile").hidden = !user;
   const metadata = user?.user_metadata || {};
@@ -482,6 +484,7 @@ function showStartupError(message) {
 }
 
 function showLogin(message = "") {
+  $("#guest-chat-dialog")?.close?.();
   renderAccountProfile(null);
   captainsState.controller?.abort();
   captainsState.requestId++;
@@ -992,6 +995,7 @@ async function saveRecurring(event) {
 }
 
 function openContact(id = null) {
+  $("#contact-phone").readOnly = false;
   const contact = state.contacts.find((item) => item.id === id);
   $("#contact-form").reset();
   $("#contact-title").textContent = contact ? "Edit contact" : "Add contact";
@@ -1437,6 +1441,39 @@ $("#contact-form").addEventListener("submit", async (event) => {
     form.removeAttribute("aria-busy");
     if (submit) submit.disabled = false;
   }
+});
+
+const guestChatUI = mountGuestChat({
+  owner: () => accountUserId,
+  guestById: id => captainsState.guests.find(guest => guest.id === id),
+  ready: () => Boolean(state.dispatch_control?.individual_enabled && state.storage_verified && state.transport?.verified && state.transport?.enabled && !state.transport?.emergency_disabled),
+  send: body => api(body),
+  read: async (params, signal) => {
+    const { data, error } = await authClient.auth.getSession();
+    if (error || !data.session?.access_token) throw Object.assign(new Error("Sign in again to read guest conversations."), { status: 401 });
+    const response = await fetch(`/api/admin/guest-conversation?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store', signal });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(payload.error || 'Guest conversation could not load.'), { status: response.status });
+    return payload;
+  },
+  manageContact: async data => {
+    const actor = accountUserId;
+    await load();
+    if (actor !== accountUserId || !$('#guest-chat-dialog').open || guestChatUI.state.guest?.id !== data.guest.id) return;
+    openContact(data.contact?.id || null);
+    $('#contact-phone').value = data.guest.phone;
+    $('#contact-phone').readOnly = true;
+    if (!data.contact) {
+      $('#contact-name').value = data.guest.name;
+      $('#contact-consent').value = 'pending';
+      $('#consent-evidence').value = '';
+      updateManualOptInConfirmation();
+    }
+  },
+});
+$('#contact-dialog').addEventListener('close', () => {
+  $('#contact-phone').readOnly = false;
+  if ($('#guest-chat-dialog').open) void guestChatUI.reload();
 });
 
 async function init() {

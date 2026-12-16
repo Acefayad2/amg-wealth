@@ -12,6 +12,9 @@ export async function readBoardGuests(store, now = Date.now()) {
     await Promise.all(blobs.slice(start, start + 30).map(async ({ key }) => {
       const record = await store.get(key, { type: 'json' });
       if (!record || isExpired(record, now) || record.isTest === true || legacyFixtures.has(record.name)) return;
+      // The owner-only entry below was created solely for the Dec 16 SMS acceptance test.
+      // Preserve its tracker record and replies without crediting it as an invited guest.
+      if (record.name === 'Jacob Fayad' && record.source === 'manual_form' && record.team === 'ACE' && eventDay(record) === '2026-12-19') return;
       const attendance = await store.get(`attendance/${key.slice(7)}`, { type: 'json' });
       guests.push({
         // Keys and phone digests are used only for server-side de-duplication.

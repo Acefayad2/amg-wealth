@@ -82,6 +82,7 @@ test('store reads exclude expired and explicit fixture guests and never write re
     ['guests/old', { name: 'Expired', team: 'AMG', eventDate: '2026-01-01' }],
     ['guests/test', { name: 'QA', team: 'AMG', eventDate: '2026-12-19', isTest: true }],
     ['guests/legacy', { name: 'Fictional Captains QA Date19B', team: 'CFC', eventDate: '2026-12-19' }],
+    ['guests/owner-acceptance', { name: 'Jacob Fayad', source: 'manual_form', team: 'ACE', eventDate: '2026-12-19' }],
   ]);
   const loaded = await readBoardGuests({ list: async () => ({ blobs: [...entries.keys()].filter(k => k.startsWith('guests/')).map(key => ({ key })) }), get: async key => entries.get(key) }, now);
   assert.equal(loaded.length, 1); assert.equal(loaded[0].attendance, 'attended');

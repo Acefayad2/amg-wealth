@@ -1,12 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accountSyncKey,resolveAccountNames,canFillName,createQuoContactClient,runAccountNameSync,signNameSync,verifyNameSync} from '../integrations/account-name-sync.mjs';
+import {accountSyncKey,resolveAccountNames,accountSidebarNames,canFillName,createQuoContactClient,runAccountNameSync,signNameSync,verifyNameSync} from '../integrations/account-name-sync.mjs';
 const account={id:'account-1',phone:'+12025550101',name:'Real Member'};
 test('only unique exact valid US account phones resolve; duplicate identities and generic names stay unlinked',()=>{
  assert.deepEqual(resolveAccountNames([{id:'a',phone:'2025550101',full_name:'Real Member'}]),[{id:'a',phone:account.phone,name:account.name}]);
  assert.equal(resolveAccountNames([{id:'a',phone:'2025550101',full_name:'A Member'},{id:'b',phone:'+1 (202) 555-0101',full_name:'B Member'}]).length,0);
  for(const row of [{id:'a',phone:'123',full_name:'Real Member'},{id:'a',phone:account.phone,full_name:'Agent'},{id:'a',phone:account.phone,full_name:''}])assert.equal(resolveAccountNames([row]).length,0);
  assert(canFillName('',account.phone));assert(canFillName('(202) 555-0101',account.phone));assert(canFillName('Old Name',account.phone,'Old Name'));assert(!canFillName('My custom label',account.phone,'Old Name'));assert(!canFillName('2025550102',account.phone));
+});
+test('sidebar names come only from unique active AMG accounts, never saved CRM contact labels',()=>{
+ const contacts=[
+  {id:'member',phone:'2025550101',full_name:'Old CRM label'},
+  {id:'guest',phone:'2025550102',full_name:'Guest entered by admin'},
+  {id:'shared',phone:'2025550103',full_name:'Another CRM label'},
+ ];
+ const accounts=[
+  {id:'a',phone:'2025550101',full_name:'Real Member'},
+  {id:'b',phone:'2025550103',full_name:'First Member'},
+  {id:'c',phone:'2025550103',full_name:'Second Member'},
+ ];
+ assert.deepEqual(accountSidebarNames(contacts,accounts),{member:'Real Member'});
 });
 test('internal worker requests need the correct purpose, body and fresh timestamp',()=>{
  const secret='long-enough-existing-secret',body='{}',now=Date.parse('2026-12-16T04:00:00Z');const headers=new Headers(signNameSync(secret,body,String(now/1000)));

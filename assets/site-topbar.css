@@ -52,7 +52,7 @@
 .amg-menu.open a{opacity:1;transform:translateY(0)}
 /* pages whose content sits in normal flow need room under the fixed bar */
 body.amg-topbar-offset{padding-top:6.6rem}
-@media(max-width:1120px){
+@media(max-width:1240px){
   .amg-topbar{justify-content:space-between;padding:1.2rem 1.2rem 0;gap:.8rem}
   .amg-topbar .nav-links,.amg-topbar .btn{display:none}
   .amg-topbar .nav-pill{flex:1;min-width:0;gap:.65rem;justify-content:space-between}

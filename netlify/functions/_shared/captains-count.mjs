@@ -254,7 +254,7 @@ export function createBookingStatusHandler({ webhookSecret, sessionSecret, getSt
   };
 }
 
-export function createQuoReplyHandler({ webhookKey, sessionSecret, phoneNumberId, getStore, production = true, now = () => Date.now() }) {
+export function createQuoReplyHandler({ webhookKey, sessionSecret, phoneNumberId, onVerifiedMessage, getStore, production = true, now = () => Date.now() }) {
   return async req => {
     if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     if (!production || !webhookKey || !sessionSecret) return json({ error: 'Unavailable' }, 503);
@@ -284,6 +284,7 @@ export function createQuoReplyHandler({ webhookKey, sessionSecret, phoneNumberId
     const optedOut = /^(STOP|STOPALL|UNSUBSCRIBE|CANCEL|END|QUIT|REVOKE|OPTOUT)$/i.test(raw), optedIn = /^START$/i.test(raw);
     if ((!['1', '2', '3'].includes(choice) && !optedOut && !optedIn) || !sender || !Array.isArray(recipients) || recipients.length !== 1 || phone(recipients[0]) !== '+13017602910' || (phoneNumberId && context?.phoneNumberId !== phoneNumberId) || !Number.isFinite(receivedAt) || receivedAt > now() + 300000) return json({ status: 'ignored' });
     try {
+      if (onVerifiedMessage) return json(await onVerifiedMessage({store: getStore(), sender, resource, eventId: event.id}));
       const store = getStore(), { blobs } = await store.list({ prefix: 'guests/' }), targetHash = phoneHash(sessionSecret, sender);
       let match;
       for (let start = 0; start < blobs.length; start += 50) {

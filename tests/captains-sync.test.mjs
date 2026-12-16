@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCaptainsSync, invitationDetails, readAMGHistory, verifiedGuestUpdate, AMG_NUMBER } from '../netlify/functions/_shared/captains-sync.mjs';
+import { createCaptainsSync, createIncomingReplySync, invitationDetails, readAMGHistory, verifiedGuestUpdate, AMG_NUMBER } from '../netlify/functions/_shared/captains-sync.mjs';
 import { createAdminCaptainsHandler } from '../netlify/functions/_shared/captains-admin.mjs';
 import { phoneHash, guestKey } from '../netlify/functions/_shared/captains-count.mjs';
 import { captainsRow } from '../admin/captains-view.mjs';
@@ -161,4 +161,30 @@ test('exact confirm replies turn green without changing the original invitation 
  for(const text of ['confirm','CONFIRM','  Confirm  ']){const s=setup([outbound(),inbound(text)]);await s.sync({store:s.store,eventDate:'2026-12-19'});const record=s.records.get(guestKey('guest19'));assert.equal(record.response.choice,'1');assert.equal(record.booking.body,body());assert.match(captainsRow({eventDate:'2026-12-19',response:record.response.choice}),/data-reply="confirmed"/);}
  for(const text of ['unconfirmed','not confirm','confirm later']){const s=setup([outbound(),inbound(text)]);await s.sync({store:s.store,eventDate:'2026-12-19'});assert.equal(s.records.get(guestKey('guest19')).response,null);}
  const s=setup([outbound(),inbound('confirm','2026-12-15T20:10:00Z','ACconfirm'),inbound('2','2026-12-15T20:20:00Z','ACdecline')]);await s.sync({store:s.store,eventDate:'2026-12-19'});assert.equal(s.records.get(guestKey('guest19')).response.meaning,'declined');
+});
+
+
+test('automatic first reply hydrates only its registered guest from a verified dated invitation with no prior browser sync',async()=>{
+ const s=setup([]);let requests=0;
+ const automatic=createIncomingReplySync({apiKey:'test',phoneNumberId:senderId,fromNumber:AMG_NUMBER,sessionSecret:secret,now:()=>now,request:async(url,init)=>{
+  requests++;assert.equal(init.method,'GET');assert.equal(url.pathname,'/messages');
+  assert.equal(url.searchParams.get('phoneNumberId'),senderId);
+  assert.equal(url.searchParams.get('to'),url.searchParams.get('direction')==='outgoing'?guestPhone:AMG_NUMBER);
+  return Response.json({data:url.searchParams.get('direction')==='outgoing'?[outbound()]:[],nextCursor:null});
+ }});
+ assert.equal(s.records.get(guestKey('guest19')).booking,undefined);
+ const first=await automatic({store:s.store,sender:guestPhone,resource:inbound('1'),eventId:'EVfirst'});
+ assert.equal(first.status,'recorded');let record=s.records.get(guestKey('guest19'));assert.equal(record.response.choice,'1');assert.equal(record.booking.date,'2026-12-19');assert.match(record.booking.venue,/700 Aliceanna/);assert.equal(s.records.get(guestKey('guest17')).booking,undefined);
+ assert.equal((await automatic({store:s.store,sender:guestPhone,resource:inbound('2','2026-12-15T22:00:00Z','ACred123'),eventId:'EVred'})).status,'recorded');
+ record=s.records.get(guestKey('guest19'));assert.equal(record.response.meaning,'declined');assert.equal(requests,4);
+ const writes=s.writes;await automatic({store:s.store,sender:guestPhone,resource:inbound('2','2026-12-15T22:00:00Z','ACred123'),eventId:'EVred'});assert.equal(s.writes,writes);
+ assert.equal(JSON.stringify(record).includes(guestPhone),false);
+});
+
+test('automatic reply cannot infer an event from submission date and conflicts require a provider retry',async()=>{
+ for(const conflict of [false,true]){
+  const s=setup([],{conflict});const automatic=createIncomingReplySync({apiKey:'test',phoneNumberId:senderId,fromNumber:AMG_NUMBER,sessionSecret:secret,now:()=>now,request:async url=>Response.json({data:conflict && url.searchParams.get('direction')==='outgoing'?[outbound()]:[],nextCursor:null})});
+  const run=()=>automatic({store:s.store,sender:guestPhone,resource:inbound('1'),eventId:'EVfirst'});
+  if(conflict)await assert.rejects(run(),/retry delivery/);else assert.equal((await run()).status,'no_booking_match');assert.equal(s.writes,0);
+ }
 });

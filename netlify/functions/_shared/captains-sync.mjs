@@ -21,11 +21,11 @@ export function invitationDetails(text) {
   return { date, time: `${match[4]} ${match[5]}`, venue: match[6], body: text };
 }
 
-export async function readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, eligibleHashes, sessionSecret, request = fetch, now = Date.now }) {
+export async function readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventDate, eligibleHashes, sessionSecret, participant: exactParticipant, budgetMs = 18000, request = fetch, now = Date.now }) {
   if (!apiKey || !/^PN[A-Za-z0-9_-]+$/.test(phoneNumberId || '') || fromNumber !== AMG_NUMBER || !sessionSecret || !(eligibleHashes instanceof Set)) {
     throw new Error('The AMG Quo connection is not configured. No tracker records were changed.');
   }
-  const end = now(), start = Date.parse(`${eventDate}T00:00:00Z`) - 30 * DAY_MS, deadline = end + 18000;
+  const end = now(), start = Date.parse(`${eventDate}T00:00:00Z`) - 30 * DAY_MS, deadline = end + Math.min(budgetMs, 18000);
   async function pages(path, filters) {
     let cursor = '';
     const cursors = new Set(), items = [];
@@ -49,8 +49,8 @@ export async function readAMGHistory({ apiKey, phoneNumberId, fromNumber, eventD
   }
   // Discover only the AMG inbox, then fetch messages only for already-tracked
   // guest phone digests. Shared baseshop broadcasts cannot fill the guest scan.
-  const conversations = await pages('/conversations', { 'updatedAt[gte]': new Date(start).toISOString(), 'updatedAt[lte]': new Date(end).toISOString(), sort: 'updatedAt:desc' });
-  const participants = [...new Set(conversations.filter(c => c.phoneNumberId === phoneNumberId && !c.deletedAt && Array.isArray(c.participants) && c.participants.length === 1)
+  const conversations = exactParticipant ? [] : await pages('/conversations', { 'updatedAt[gte]': new Date(start).toISOString(), 'updatedAt[lte]': new Date(end).toISOString(), sort: 'updatedAt:desc' });
+  const participants = exactParticipant && phone(exactParticipant) && eligibleHashes.has(phoneHash(sessionSecret, phone(exactParticipant))) ? [phone(exactParticipant)] : [...new Set(conversations.filter(c => c.phoneNumberId === phoneNumberId && !c.deletedAt && Array.isArray(c.participants) && c.participants.length === 1)
     .map(c => phone(c.participants[0])).filter(p => p && p !== AMG_NUMBER && eligibleHashes.has(phoneHash(sessionSecret, p))))];
   const messages = new Map();
   let next = 0;
@@ -145,4 +145,41 @@ export function createCaptainsSync({ apiKey, phoneNumberId, fromNumber, sessionS
     }
     return { eventDate, matched, updated, conflicts, checkedAt: new Date(now()).toISOString() };
   };
+}
+
+
+// Called only after the receiver verifies Quo's signature and exact AMG inbox.
+// A first reply can hydrate an existing registration's receipt; no prior browser
+// visit or cached booking callback is required. No contacts or texts are created.
+export function createIncomingReplySync({apiKey, phoneNumberId, fromNumber, sessionSecret, request = fetch, now = Date.now}) {
+ return async ({store, sender, resource, eventId}) => {
+  const participant=phone(sender);
+  if (!participant || !sessionSecret) throw new Error('Invalid incoming guest');
+  const hash=phoneHash(sessionSecret,participant), {blobs}=await store.list({prefix:'guests/'}), candidates=[];
+  for(let start=0;start<blobs.length;start+=50){
+   const batch=blobs.slice(start,start+50), records=await Promise.all(batch.map(b=>store.get(b.key,{type:'json'})));
+   for(let i=0;i<batch.length;i++)if(/^guests\/[a-f0-9]{64}$/.test(batch[i].key) && records[i]?.phoneHash===hash && !isExpired(records[i],now()))candidates.push(batch[i].key);
+  }
+  if(!candidates.length)return{status:'no_booking_match'};
+  // The current date is only a history-window bound, never an event-date guess.
+  const history=await readAMGHistory({apiKey,phoneNumberId,fromNumber,sessionSecret,eligibleHashes:new Set([hash]),participant,budgetMs:6500,eventDate:new Date(now()).toISOString().slice(0,10),request,now});
+  const instant=Date.parse(resource.createdAt);
+  const anchor=history.filter(m=>m.direction==='outgoing' && ['sent','delivered'].includes(m.status) && m.instant<=instant && invitationDetails(m.text)).at(-1);
+  if(!anchor || instant-anchor.instant>30*DAY_MS)return{status:'no_booking_match'};
+  const date=invitationDetails(anchor.text).date;
+  const incoming={id:resource.id || eventId,text:resource.text ?? resource.body,status:'received',createdAt:resource.createdAt,direction:'incoming',participant,instant};
+  if(!history.some(m=>m.id===incoming.id))history.push(incoming);
+  history.sort((a,b)=>a.instant-b.instant || a.id.localeCompare(b.id));
+  let matched=0;
+  for(const key of candidates){
+   const snapshot=await store.getWithMetadata(key,{type:'json'}), current=snapshot?.data;
+   if(!current || !snapshot.etag || current.phoneHash!==hash || isExpired(current,now()) || !eligibleForDate(current,date))continue;
+   matched++;
+   const next=verifiedGuestUpdate(current,history,date);
+   if(!next)continue;
+   const result=await store.setJSON(key,next,{onlyIfMatch:snapshot.etag});
+   if(!result.modified)throw new Error('Guest changed; retry delivery');
+  }
+  return{status:matched?'recorded':'no_booking_match'};
+ };
 }

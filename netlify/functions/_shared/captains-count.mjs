@@ -1,3 +1,4 @@
+import { inviterFromSubmission, saveInviterCredit } from './inviter-credit.mjs';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const FORM_ID = '9uaKMC8UAtKgK94B0fFk';
@@ -210,13 +211,18 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
       const baseshop = team(customData.amg_captains_baseshop ?? data.amg_captains_baseshop ?? data.amg_mds);
       if (manual && (!guestName || !number || !selectedEventDate || baseshop === 'UNASSIGNED')) return json({ error: 'Manual guest needs name, phone, workshop date, and baseshop' }, 400);
       if (manual && isExpired({ eventDate: selectedEventDate }, now())) return json({ error: 'Event date is outside the tracker window' }, 400);
+      const inviter = inviterFromSubmission(data, sessionSecret);
       const key = guestKey(manual ? `${contactId}:${selectedEventDate}` : contactId);
       const store = getStore();
       if (manual) {
         const existing = await store.get(guestKey(contactId), { type: 'json' });
-        if (existing && eventDay(existing) === selectedEventDate && !isExpired(existing, now())) return json({ status: 'already_counted' });
+        if (existing && eventDay(existing) === selectedEventDate && !isExpired(existing, now())) {
+          await saveInviterCredit(store, guestKey(contactId), selectedEventDate, inviter);
+          return json({ status: 'already_counted' });
+        }
       }
       const result = await store.setJSON(key, { team: baseshop, addedAt: new Date(now()).toISOString(), ...(manual ? { source: 'manual_form' } : {}), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      if (selectedEventDate) await saveInviterCredit(store, key, selectedEventDate, inviter);
       if (!result.modified && selectedEventDate) {
         const current = await store.get(key, { type: 'json' });
         if (current && current.eventDate !== selectedEventDate) {

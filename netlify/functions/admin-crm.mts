@@ -3,7 +3,8 @@ import { cleanText, manualOptInEvidence, publicError, requireUuid, validTimezone
 import { normalizeUsPhone } from "./_shared/us-phone.mjs";
 import { verifyQuoTransport } from "./_shared/quo.mjs";
 import { getAuthenticatedUser } from "./_shared/supabase.mjs";
-import { verifyCrmStorage } from "./_shared/db.mjs";
+import { getPool, verifyCrmStorage } from "./_shared/db.mjs";
+import { accountSidebarNames } from "../../integrations/account-name-sync.mjs";
 import { queueImmediateMessage } from "../../integrations/quo-dispatch.mjs";
 
 const headers = { "cache-control": "no-store", "content-type": "application/json; charset=utf-8" };
@@ -27,6 +28,13 @@ export default async function handler(req: Request, _context: Context) {
       if (schedulerError) rpcError(schedulerError);
       const { data: adminInvitations, error: invitationError } = await client.rpc("amg_crm_get_admin_invitations");
       if (invitationError) rpcError(invitationError);
+      const contacts = (data as { contacts?: { id: string; phone: string }[] })?.contacts || [];
+      const accountRows = await Promise.resolve().then(() => getPool().query(`
+        SELECT a.id, a.full_name, a.phone FROM public.amg_app_profiles a
+        JOIN auth.users u ON u.id = a.id
+        WHERE COALESCE(a.is_test_account, false) = false
+          AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until < now())
+      `)).then((result) => result.rows).catch(() => []);
       const emergencyDisabled = Netlify.env.get("AMG_QUO_EMERGENCY_DISABLE") === "true";
       const transport = await verifyQuoTransport({
         apiKey: Netlify.env.get("QUO_API_KEY"),
@@ -35,7 +43,7 @@ export default async function handler(req: Request, _context: Context) {
         enabled: Boolean((dispatchControl as { individual_enabled?: boolean; scheduled_enabled?: boolean })?.individual_enabled
           || (dispatchControl as { individual_enabled?: boolean; scheduled_enabled?: boolean })?.scheduled_enabled) && !emergencyDisabled,
       });
-      return json({ ...(data as Record<string, unknown>), dispatch_control: dispatchControl, scheduler_events: schedulerEvents,
+      return json({ ...(data as Record<string, unknown>), sidebar_names: accountSidebarNames(contacts, accountRows), dispatch_control: dispatchControl, scheduler_events: schedulerEvents,
         admin_invitations: adminInvitations,
         storage_verified: await verifyCrmStorage(),
         transport: { ...transport, emergency_disabled: emergencyDisabled } });

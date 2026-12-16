@@ -12,6 +12,13 @@ export function resolveAccountNames(rows){
  }
  return [...byPhone.values()].filter(users=>users.size===1).map(users=>[...users.values()][0]);
 }
+export function accountSidebarNames(contacts, accountRows){
+ const names=new Map(resolveAccountNames(accountRows).map(account=>[account.phone,account.name]));
+ return Object.fromEntries(contacts.flatMap(contact=>{
+  const name=names.get(normalizeUsPhone(contact.phone));
+  return name&&contact.id?[[contact.id,name]]:[];
+ }));
+}
 export function canFillName(current,phone,previous=''){
  const name=String(current||'').trim();
  return !name || normalizeUsPhone(name)===phone || Boolean(previous&&name===previous);

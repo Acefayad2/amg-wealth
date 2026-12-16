@@ -165,3 +165,7 @@ Conversation discovery is restricted to the AMG inbox. Only conversations whose
 single participant matches an eligible existing guest digest are read; each
 message request has exact sender and recipient filters. Unrelated broadcasts
 therefore do not consume the guest history pagination budget.
+
+
+### Manual registration reply reconciliation (December 15, 2026)
+The existing count-only guest form now stores the same private HMAC phone digest as the Captains form, never a raw phone number. This allows an explicitly registered dated guest to reconcile an already-sent, verified Quo invitation and subsequent replies. Manual submission itself still sends no text and creates no booking. Entries without a digest remain unmatched; no receipt or reply is inferred from registration. Cards distinguish a verified provider receipt from “No text sent by this form.”

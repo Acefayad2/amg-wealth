@@ -116,7 +116,7 @@ export function createCaptainsSync({ apiKey, phoneNumberId, fromNumber, sessionS
       const records = await Promise.all(batch.map(blob => store.get(blob.key, { type: 'json' })));
       for (let index = 0; index < batch.length; index++) {
         const record = records[index], blob = batch[index];
-        if (/^guests\/[a-f0-9]{64}$/.test(blob.key) && record?.source !== 'manual_form' && /^[a-f0-9]{64}$/.test(record?.phoneHash || '')
+        if (/^guests\/[a-f0-9]{64}$/.test(blob.key) && /^[a-f0-9]{64}$/.test(record?.phoneHash || '')
           && eligibleForDate(record, eventDate) && !isExpired(record, now())) eligible.push({ key: blob.key, hash: record.phoneHash });
       }
     }

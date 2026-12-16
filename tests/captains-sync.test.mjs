@@ -133,3 +133,17 @@ test('undated existing registrations acquire the latest verified invitation date
  const other=outbound('AClater22',body('December 22, 2026'),'2026-12-15T23:00:00Z');
  assert.equal(verifiedGuestUpdate({addedAt:'2026-12-07T00:00:00Z'},timeline([outbound(),other]),'2026-12-19'),null);
 });
+
+
+test('manual entries reconcile only verified existing invitations using their private phone digest, without sending',async()=>{
+ const s=setup([outbound(),inbound('1')]);
+ const key=guestKey('guest19');s.records.set(key,{...s.records.get(key),source:'manual_form'});
+ const result=await s.sync({store:s.store,eventDate:'2026-12-19'});
+ assert.equal(result.matched,1);assert.equal(s.records.get(key).response.choice,'1');
+ assert.equal(s.records.get(guestKey('manual')).booking,undefined);
+ assert.match(captainsRow({id:key,name:'Guest',team:'AMG',source:'manual_form',eventDate:'2026-12-19',response:'1',invitation:{status:'delivered',body:body()}}),/Added here · Text reply: Confirmed by text/);
+ assert.match(captainsRow({id:key,name:'Guest',team:'AMG',source:'manual_form',eventDate:'2026-12-19'}),/No text sent by this form/);
+ const without=setup([inbound('1')]);without.records.set(key,{...without.records.get(key),source:'manual_form'});
+ assert.equal((await without.sync({store:without.store,eventDate:'2026-12-19'})).matched,0);
+ assert.equal(without.writes,0);
+});

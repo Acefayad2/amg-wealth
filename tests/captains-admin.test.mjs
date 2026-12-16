@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAdminCaptainsHandler, purgeExpiredGuests } from '../netlify/functions/_shared/captains-admin.mjs';
-import { createIntakeHandler, createReportHandler, FORM_ID, MANUAL_FORM_ID, LOCATION_ID, guestKey, sessionCookie } from '../netlify/functions/_shared/captains-count.mjs';
+import { createIntakeHandler, createReportHandler, FORM_ID, MANUAL_FORM_ID, LOCATION_ID, guestKey, phoneHash, sessionCookie } from '../netlify/functions/_shared/captains-count.mjs';
 
 const now = Date.parse('2026-12-12T15:00:00Z');
 const origin = 'https://anointedmoneygroup.com';
@@ -23,7 +23,8 @@ test('a separate HighLevel form adds a dated guest without SMS and the admin rec
   assert.deepEqual(await (await intake(submission())).json(), { status: 'already_counted' });
   const id = guestKey('HighLevelGuestABC123:2026-12-19');
   assert.equal(entries.get(id).source, 'manual_form');
-  assert.equal(entries.get(id).phoneHash, undefined);
+  assert.equal(entries.get(id).phoneHash, phoneHash('session-secret', '+12025550101'));
+  assert.equal(JSON.stringify(entries.get(id)).includes('+12025550101'), false);
   assert.equal((await admin(request({ action: 'set_attendance', id, status: 'attended' }))).status, 200);
   const report = createReportHandler({ passcode: 'pass', sessionSecret: 'session-secret', getStore: () => store, now: () => now });
   const html = await (await report(new Request(`${origin}/captains?date=2026-12-19&baseshop=CFC`, { headers: { cookie: sessionCookie('session-secret', now) } }))).text();

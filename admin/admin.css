@@ -149,5 +149,4 @@
 .captains-invitation summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-weight:700;color:var(--green,#173a2b)}
 .captains-invitation .captains-venue{font-weight:700;margin:8px 0}
 .captains-invitation .captains-message{white-space:pre-line;background:#fff;padding:14px;border:1px solid #cad8cc;border-radius:10px;line-height:1.6}
-.captains-sync-status{color:#52645a;font-size:14px;line-height:1.55;margin:12px 0}
 .captains-toolbar{flex-wrap:wrap}

@@ -435,7 +435,7 @@ async function loadCaptains(syncAfter = false) {
   if (syncAfter && owner === accountUserId && requestId === captainsState.requestId) await syncCaptains();
 }
 
-async function syncCaptains() {
+async function syncCaptains(background = false) {
   if (captainsState.loading || captainsState.syncing || !captainsState.date || captainsState.date === 'unknown') return;
   const eventDate = captainsState.date;
   const owner = accountUserId;
@@ -443,21 +443,23 @@ async function syncCaptains() {
   const controller = new AbortController();
   captainsState.controller = controller;
   captainsState.syncing = true;
-  $('#captains-sync-status').textContent = `Checking Quo replies for ${captainsDate(eventDate)}…`;
-  $('#captains-error').hidden = true;
+  if (!background) $('#captains-error').hidden = true;
   renderCaptains();
   try {
     const payload = await captainsApi({ action: 'sync_replies', eventDate }, controller.signal);
     if (owner !== accountUserId || requestId !== captainsState.requestId) return;
     captainsState.guests = payload.guests || [];
-    const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(payload.sync.checkedAt));
-    $('#captains-sync-status').textContent = `Checked ${captainsDate(eventDate)} at ${time} · ${payload.sync.matched} matched guest records${payload.sync.conflicts ? ` · ${payload.sync.conflicts} records changed during sync; refresh to check them` : ''}. No texts sent.`;
+    if (!background) {
+      const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(payload.sync.checkedAt));
+      toast(`Replies checked at ${time}. ${payload.sync.matched} guest records matched.`);
+    }
     renderCaptains();
   } catch (error) {
     if (controller.signal.aborted || owner !== accountUserId || requestId !== captainsState.requestId) return;
-    $('#captains-sync-status').textContent = 'Replies could not be verified. Previously saved replies are still shown.';
-    $('#captains-error').textContent = error.message;
-    $('#captains-error').hidden = false;
+    if (!background) {
+      $('#captains-error').textContent = `Text replies could not be checked: ${error.message}`;
+      $('#captains-error').hidden = false;
+    }
   } finally {
     if (requestId === captainsState.requestId) { captainsState.syncing = false; renderCaptains(); }
   }
@@ -490,7 +492,6 @@ function showLogin(message = "") {
   captainsState.date = '';
   captainsState.loading = false;
   captainsState.syncing = false;
-  $('#captains-sync-status').textContent = '';
   $('#captains-list').replaceChildren();
   $("#startup-view").hidden = true;
   $("#app").hidden = true;
@@ -1190,11 +1191,11 @@ $("#startup-sign-in").addEventListener("click", () => showLogin());
 document.querySelectorAll("[data-admin-view]").forEach((button) => button.addEventListener("click", () => showAdminView(button.dataset.adminView)));
 $('#refresh-captains').addEventListener('click', () => loadCaptains(true));
 $('#sync-captains').addEventListener('click', () => syncCaptains());
-$('#captains-date').addEventListener('change', event => { captainsState.date = event.target.value; $('#captains-sync-status').textContent = ''; renderCaptains(); });
+$('#captains-date').addEventListener('change', event => { captainsState.date = event.target.value; renderCaptains(); });
 setInterval(() => {
-  if (accountUserId && document.visibilityState === 'visible' && !$('#captains-view').hidden) void syncCaptains();
+  if (accountUserId && document.visibilityState === 'visible' && !$('#captains-view').hidden) void syncCaptains(true);
 }, 60000);
-$('#captains-month').addEventListener('change', event => { captainsState.month = event.target.value; $('#captains-sync-status').textContent = ''; renderCaptains(); });
+$('#captains-month').addEventListener('change', event => { captainsState.month = event.target.value; renderCaptains(); });
 $('#captains-list').addEventListener('change', async event => {
   const select = event.target.closest('[data-captains-id]');
   if (!select || captainsState.busyId) return;

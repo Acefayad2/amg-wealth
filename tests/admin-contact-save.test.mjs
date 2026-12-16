@@ -8,7 +8,7 @@ import vm from "node:vm";
 // collaborators and API operations below are isolated in-memory test doubles.
 const source = fs.readFileSync(new URL("../src/admin.mjs", import.meta.url), "utf8");
 const start = source.indexOf('$("#contact-form").addEventListener("submit", async (event) => {');
-const end = source.indexOf("\nasync function init()", start);
+const end = source.indexOf("\nconst guestChatUI =", start);
 assert.ok(start >= 0 && end > start, "production contact-submit listener must be present");
 const listener = source.slice(start, end);
 

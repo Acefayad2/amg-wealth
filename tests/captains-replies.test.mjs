@@ -96,3 +96,10 @@ test('rejects forged, stale, and unrelated Quo events', async () => {
   assert.equal((await reply(old)).status, 401);
   assert.deepEqual(await (await reply(quoRequest('Maybe', '+12025550101', 'EV-4'))).json(), { status: 'ignored' });
 });
+
+
+test('signed exact confirm reply is recorded as confirmation',async()=>{
+ assert.deepEqual(await (await reply(quoRequest(' Confirm ', '+12025550101', 'EV-confirm', new Date(now+4000).toISOString()))).json(),{status:'recorded'});
+ const matched=[...data.values()].find(x=>x.response?.eventId==='EV-confirm');assert.equal(matched.response.choice,'1');
+ assert.deepEqual(await (await reply(quoRequest('not confirm', '+12025550101', 'EV-not-confirm', new Date(now+5000).toISOString()))).json(),{status:'ignored'});
+});

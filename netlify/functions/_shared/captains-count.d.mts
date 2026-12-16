@@ -37,3 +37,5 @@ export function createQuoReplyHandler(options: {
   production?: boolean;
   now?: () => number;
 }): (req: Request) => Promise<Response>;
+
+export function guestReplyChoice(value: unknown): string;

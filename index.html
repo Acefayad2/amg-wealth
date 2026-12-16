@@ -137,7 +137,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;justify-content
 .menu-overlay a{font-family:'Bodoni Moda',serif;font-size:clamp(2.2rem,7vw,3.6rem);color:var(--cream);text-decoration:none;padding:.5rem 0;border-bottom:1px solid rgba(255,255,255,.07);opacity:0;transform:translateY(48px);transition:opacity .7s var(--ease-out-soft),transform .7s var(--ease-out-soft),color .4s}
 .menu-overlay a:hover{color:var(--gold-bright)}
 .menu-overlay.open a{opacity:1;transform:translateY(0)}
-@media(max-width:1120px){
+@media(max-width:1240px){
   nav{justify-content:space-between;padding:1.2rem 1.2rem 0;gap:.8rem}
   .nav-links,.nav-cta{display:none}
   .nav-pill{flex:1;min-width:0;gap:.65rem;justify-content:space-between}
@@ -677,6 +677,7 @@ body>footer{background:#050807;color:var(--cream);padding:4.5rem 6vw 2.5rem}
     <ul class="nav-links">
       <li><a href="#services">Services</a></li>
       <li><a href='/resources'>Resources</a></li>
+      <li><a href='/bom-guests'>Guest Board</a></li>
       <li><a href='/events'>Events</a></li>
       <li><a href='/licensing'>Licensing</a></li>
       <li><a href="#contact">Contact</a></li>
@@ -691,6 +692,7 @@ body>footer{background:#050807;color:var(--cream);padding:4.5rem 6vw 2.5rem}
 <div class="menu-overlay" id="menu">
   <a href="#services">Services</a>
   <a href='/resources'>Resources</a>
+  <a href='/bom-guests'>Guest Board</a>
   <a href='/events'>Events</a>
   <a href='/licensing'>Licensing</a>
   <a href="#contact">Contact</a>
@@ -1255,7 +1257,7 @@ body>footer{background:#050807;color:var(--cream);padding:4.5rem 6vw 2.5rem}
       <p>Building generational wealth through protection, education, and intentional legacy design.</p>
     </div>
     <div><h2>Services</h2><a href="#services">Wealth Creation</a><a href="#services">Asset Protection</a><a href="#services">Retirement Planning</a><a href="#services">Financial Education</a><a href="#services">Generational Legacy</a></div>
-    <div><h2>Firm</h2><a href="#philosophy">Philosophy</a><a href="#approach">Our Process</a><a href='/resources'>Resources</a><a href='/events'>Events</a><a href='/licensing'>Licensing</a><a href="/app/">AMG App</a><a href='https://agents.anointedmoneygroup.com/'>Agent Portal</a></div>
+    <div><h2>Firm</h2><a href="#philosophy">Philosophy</a><a href="#approach">Our Process</a><a href='/resources'>Resources</a><a href='/bom-guests'>Guest Board</a><a href='/events'>Events</a><a href='/licensing'>Licensing</a><a href="/app/">AMG App</a><a href='https://agents.anointedmoneygroup.com/'>Agent Portal</a></div>
     <div><h2>Connect</h2><a href="tel:+13018755812">Simi · (301) 875-5812</a><a href="tel:+14437833180">Zamilah · (443) 783-3180</a><a href='/licensing'>Book Licensing</a><a href="https://www.instagram.com/anointedmg" target="_blank" rel="noopener noreferrer">Follow us on Instagram</a></div>
   </div>
   <div class="disclosures">
@@ -1305,7 +1307,7 @@ function setMenuOpen(open){
 }
 burger.addEventListener('click',()=>setMenuOpen(!menu.classList.contains('open')));
 menu.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setMenuOpen(false)));
-window.matchMedia('(max-width:1120px)').addEventListener('change',()=>setMenuOpen(false));
+window.matchMedia('(max-width:1240px)').addEventListener('change',()=>setMenuOpen(false));
 window.addEventListener('pageshow',()=>setMenuOpen(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.classList.contains('open')){setMenuOpen(false);burger.focus({preventScroll:true})}});
 

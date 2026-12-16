@@ -11,7 +11,7 @@
   }
   burger.addEventListener('click', () => setMenuOpen(!menu.classList.contains('open')));
   menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setMenuOpen(false)));
-  window.matchMedia('(max-width:1120px)').addEventListener('change', () => setMenuOpen(false));
+  window.matchMedia('(max-width:1240px)').addEventListener('change', () => setMenuOpen(false));
   window.addEventListener('pageshow', () => setMenuOpen(false));
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.classList.contains('open')) {

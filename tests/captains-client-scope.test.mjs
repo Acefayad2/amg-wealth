@@ -19,3 +19,11 @@ test('concurrent sync clicks make one read-sync request and a retired result is 
  let resolve;const pending=new Promise(r=>resolve=r);let selected;
  const s=fixture(body=>{selected=body;return pending});const first=s.sync();await s.sync();assert.equal(s.calls,1);assert.equal(selected.eventDate,'2026-12-19');assert.equal(selected.action,'sync_replies');s.retire();resolve({guests:[{name:'Private guest'}],sync:{checkedAt:new Date().toISOString(),matched:1,conflicts:0}});await first;assert.equal(s.state.guests.length,0);
 });
+
+test('the real CRM startup request does not depend on a tracker-only cancellation signal',async()=>{
+ const apiSource=source.slice(source.indexOf('async function api('),source.indexOf('\nfunction toast('));
+ let request;
+ const scope={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'fixture-admin-token'}}})}},fetch:async(url,options)=>{request={url,options};return{ok:true,json:async()=>({contacts:[],groups:[]})}}};
+ vm.runInNewContext(`const authClient=this.authClient;${apiSource};this.call=api`,scope);
+ await scope.call();assert.equal(request.url,'/api/admin/crm');assert.equal(request.options.method,'GET');assert.equal(request.options.signal,undefined);
+});

@@ -12,17 +12,17 @@ body.amg-matchup-theme .regular-match-form { display: grid; grid-template-column
 .regular-field { display: block; min-width: 0; }
 body.amg-matchup-theme .regular-match-form .regular-field > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin: 0 0 7px; color: #254536; font-size: 13px; font-weight: 650; }
 .regular-field > span small { color: #68766b; font-size: 11px; font-weight: 500; }
-body.amg-matchup-theme .regular-field :is(input,select,textarea) { display: block; width: 100%; min-width: 0; min-height: 48px; padding: 11px 12px; border: 1px solid #bfcebf; border-radius: 10px; outline: none; background: #fbfdf9; box-shadow: none; color: #183f30; color-scheme: light; font: inherit; font-size: 16px; }
+body.amg-reference-theme.amg-matchup-theme .regular-match-form .regular-field :is(input,select,textarea) { display: block; width: 100%; min-width: 0; min-height: 48px; padding: 11px 12px; border: 1px solid #bfcebf; border-radius: 10px; outline: none; background: #fbfdf9; box-shadow: none; color: #183f30; color-scheme: light; font: inherit; font-size: 16px; }
 body.amg-matchup-theme .regular-field select { appearance: auto; }
 body.amg-matchup-theme .regular-field textarea { resize: vertical; min-height: 110px; }
-body.amg-matchup-theme .regular-field :is(input,select,textarea):focus { border-color: #547d56; box-shadow: 0 0 0 3px #b5cdaa59; }
-body.amg-matchup-theme .regular-field [aria-invalid=true] { border-color: #a83d37; }
+body.amg-matchup-theme .regular-match-form .regular-field :is(input,select,textarea):focus { border-color: #547d56; box-shadow: 0 0 0 3px #b5cdaa59; }
+body.amg-matchup-theme .regular-match-form .regular-field [aria-invalid=true] { border-color: #a83d37; }
 .regular-field.wide { grid-column: 1 / -1; }
 .regular-field > small { display: block; margin-top: 7px; color: #66756b; font-size: 12px; line-height: 1.5; }
 .regular-field-error,.regular-field > .regular-field-error { color: #9b332c; font-size: 13px; line-height: 1.5; }
 .regular-text-preferences > p { margin: 0 0 12px; color: #617067; font-size: 13px; }
 .regular-text-preferences > label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 8px 0; padding: 11px; border-radius: 10px; background: #f1f6ee; }
-body.amg-matchup-theme .regular-text-preferences input { appearance: auto; width: 20px; height: 20px; min-height: 20px; flex: 0 0 20px; margin: 0; padding: 0; accent-color: #225b40; }
+body.amg-matchup-theme .regular-match-form .regular-text-preferences input[type=checkbox] { appearance: auto; width: 20px; height: 20px; min-height: 20px; flex: 0 0 20px; margin: 0; padding: 0; border: initial; border-radius: 0; background: initial; box-shadow: none; color-scheme: light; accent-color: #225b40; }
 body.amg-matchup-theme .regular-text-preferences label > span { margin: 0; color: #31503d; font-size: 13px; line-height: 1.5; }
 .regular-text-preferences > small { display: block; color: #677469; font-size: 12px; line-height: 1.6; }
 body.amg-matchup-theme .regular-submit { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin: 0; border: 0; border-radius: 12px; background: #164b35; box-shadow: none; color: #fff; font-size: 16px; font-weight: 700; }

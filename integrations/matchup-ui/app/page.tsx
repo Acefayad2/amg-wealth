@@ -94,13 +94,10 @@ export function AgentPortal() {
   const [bookingError, setBookingError] = useState("");
   const [matchError, setMatchError] = useState("");
   const [smsStatus, setSmsStatus] = useState<"not_requested" | "consent_saved" | "unavailable" | "unchanged">("not_requested");
-  const [step, setStep] = useState(0);
-  const [editingReview, setEditingReview] = useState(false);
-  const [stepError, setStepError] = useState("");
-  const questionRef = useRef<HTMLHeadingElement>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const formHeadingRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
-  const previousViewRef = useRef({ step: 0, hasMatched: false });
   const matchBusyRef = useRef(false);
   const bookingBusyRef = useRef(false);
   const bookingIdRef = useRef("");
@@ -158,48 +155,53 @@ export function AgentPortal() {
     { key: "date", label: "Preferred date", title: "What day works best?", hint: "We’ll check the trainers’ actual availability for this date.", group: "Date & time", value: date, setValue: setDate, type: "date" },
     { key: "preferredTime", label: "Preferred time", title: "What time do you prefer?", hint: "All appointment times are Eastern Time. We’ll show the closest available times next.", group: "Date & time", value: preferredTime, setValue: setPreferredTime, type: "time" },
   ];
-  const reviewing = step === questions.length;
-  const question = questions[step];
-  const questionIcon: IconName = reviewing ? "check" : question.key.includes("Email") ? "mail" : question.key.includes("Phone") ? "phone" : question.key === "date" ? "calendar" : question.key === "preferredTime" ? "clock" : question.key.includes("Name") ? "user" : "users";
-
   useEffect(() => {
-    const changed = previousViewRef.current.step !== step || previousViewRef.current.hasMatched !== hasMatched;
-    const heading = hasMatched ? resultRef.current : questionRef.current;
-    heading?.focus({ preventScroll: true });
-    if (changed) document.getElementById(hasMatched ? "match-result" : "schedule")?.scrollIntoView({ block: "start", behavior: "instant" });
-    previousViewRef.current = { step, hasMatched };
-  }, [step, hasMatched]);
+    if (!hasMatched) return;
+    resultRef.current?.focus({ preventScroll: true });
+    document.getElementById("match-result")?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [hasMatched]);
 
   useEffect(() => {
     if (booked) successRef.current?.focus();
   }, [booked]);
 
-  function goToStep(next: number, editing = false) {
-    setStep(next);
-    setEditingReview(editing);
-    setStepError("");
-    setMatchError("");
-  }
-
   function validateAll() {
-    const invalidIndex = questions.findIndex((item) => validateAnswer(item.key, item.value, { date }));
-    if (invalidIndex < 0) return true;
-    setStep(invalidIndex);
-    setEditingReview(true);
-    setStepError(validateAnswer(questions[invalidIndex].key, questions[invalidIndex].value, { date }));
-    return false;
+    const errors: Record<string, string> = {};
+    for (const field of questions) {
+      const error = validateAnswer(field.key, field.value, { date });
+      if (error) errors[field.key] = error;
+    }
+    setFieldErrors(errors);
+    const first = questions.find(field => errors[field.key]);
+    if (first) document.getElementById(`matchup-${first.key}`)?.focus();
+    return !first;
   }
 
-  async function handleStep(event: FormEvent<HTMLFormElement>) {
+  async function handleForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (matchBusyRef.current) return;
-    if (reviewing) {
-      if (validateAll()) await runMatch();
-      return;
-    }
-    const error = validateAnswer(question.key, question.value, { date });
-    if (error) { setStepError(error); return; }
-    goToStep(editingReview ? questions.length : step + 1);
+    if (!matchBusyRef.current && validateAll()) await runMatch();
+  }
+
+  function renderField(key: string) {
+    const field = questions.find(item => item.key === key)!;
+    const error = fieldErrors[key];
+    const change = (value: string) => {
+      field.setValue(value);
+      setFieldErrors(current => ({ ...current, [key]: "" }));
+      setMatchError("");
+      if (key === "agentPhone") setAgentSmsConsent(false);
+      if (key === "clientPhone") setClientSmsConsent(false);
+    };
+    const shared = { id: `matchup-${key}`, name: key, value: field.value, required: true,
+      "aria-invalid": Boolean(error), "aria-describedby": error ? `error-${key}` : key === "clientDescription" ? "client-details-hint" : undefined };
+    return <label className={`regular-field${key === "clientDescription" ? " wide" : ""}`} key={key}>
+      <span>{field.label}{key === "preferredTime" && <small>Eastern Time</small>}</span>
+      {field.options ? <select {...shared} onChange={e => change(e.target.value)}><option value="">Choose an option</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}</select>
+        : field.type === "textarea" ? <textarea {...shared} rows={4} minLength={10} maxLength={1000} onChange={e => change(e.target.value)} />
+        : <input {...shared} type={field.type} autoComplete={field.autoComplete} min={field.type === "date" ? appointmentDateKey() : undefined} onChange={e => change(e.target.value)} />}
+      {key === "clientDescription" && <small id="client-details-hint">Briefly describe their needs. Leave out account numbers, medical details and other sensitive information. {clientDescription.length}/1000</small>}
+      {error && <small className="regular-field-error" id={`error-${key}`}>{error}</small>}
+    </label>;
   }
 
   async function runMatch() {
@@ -302,7 +304,7 @@ export function AgentPortal() {
     setClientName(""); setClientEmail(""); setClientPhone("");
     setClientDescription(""); setBackground(""); setAppointmentType(""); setClientSmsConsent(false);
     setDate(appointmentDateKey(1)); setPreferredTime("");
-    goToStep(3);
+    setFieldErrors({});
     setHasMatched(false);
     setSelectedTrainer(null);
     setTrainerOptions([]);
@@ -327,36 +329,20 @@ export function AgentPortal() {
         <section className="agent-intro">
           <span className="eyebrow"><span />Agent matchup</span>
           <h1>Find the right trainer.</h1>
-          <p>One question at a time. Tell us what your client needs, then choose an available Certified Field Trainer.</p>
+          <p>Enter your client’s details, then choose an available Certified Field Trainer.</p>
           <span className="mobile-cft-count"><span className="live-dot" />{availableCftCount ?? "—"} CFTs available today</span>
         </section>
 
-        {!hasMatched && <article className="match-card agent-form-card liquid-glass-card guided-card" id="schedule">
-          <div className="match-glow" />
-          <div className="guided-progress-copy"><span>{reviewing ? "Ready to review" : question.group}</span><span>{reviewing ? "All questions answered" : `Question ${step + 1} of ${questions.length}`}</span></div>
-          <div className="guided-progress" role="progressbar" aria-label="Appointment questions completed" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={step}><span style={{ width: `${step / questions.length * 100}%` }} /></div>
-          <div className="guided-heading"><span className="portal-stage-icon"><Icon name={questionIcon} size={23}/></span>
-            <h2 ref={questionRef} tabIndex={-1}>{reviewing ? "Does everything look right?" : question.title}</h2>
-            <p id="question-hint">{reviewing ? "Review your answers before searching. You’ll choose a trainer and time before sending an appointment request." : question.hint}</p>
-          </div>
-          <form className="match-form guided-form" onSubmit={handleStep} noValidate>
-            {reviewing ? <div className="guided-review">
-              {questions.map((item, index) => <div className="guided-review-row" key={item.key}><div><span>{item.label}</span><strong>{item.key === "date" ? displayDate : item.key === "preferredTime" ? `${preferredTimeLabel} Eastern Time` : item.value}</strong></div><button type="button" aria-label={`Edit ${item.label.toLowerCase()}`} onClick={() => goToStep(index, true)}>Edit</button></div>)}
-            </div> : <div className="guided-answer" key={question.key}>
-              {question.options ? <fieldset className="guided-options" aria-describedby="question-hint"><legend>{question.label}</legend>{question.options.map((option, optionIndex) => <label className={`guided-option ${question.value === option ? "selected" : ""}`} key={option}><input type="radio" name={question.key} value={option} checked={question.value === option} onChange={() => { question.setValue(option); setStepError(""); }} required /><span className="guided-option-icon"><Icon name={(["users","briefcase","clock","shield"] as IconName[])[optionIndex]} size={19}/></span><span className="guided-option-copy">{option}</span></label>)}</fieldset>
-                : <label className="guided-input"><span id="question-label">{question.label}</span>{question.type === "textarea"
-                  ? <><textarea name={question.key} value={question.value} onChange={(e) => { question.setValue(e.target.value); setStepError(""); }} rows={4} minLength={10} maxLength={1000} required aria-labelledby="question-label" aria-invalid={Boolean(stepError)} aria-describedby={`question-hint${stepError ? " step-error" : ""}`} /><small>{clientDescription.length}/1000 characters · At least 10 characters</small></>
-                  : <input name={question.key} type={question.type} value={question.value} onChange={(e) => { question.setValue(e.target.value); setStepError(""); if (question.key === "agentPhone") setAgentSmsConsent(false); if (question.key === "clientPhone") setClientSmsConsent(false); }} autoComplete={question.autoComplete} min={question.type === "date" ? appointmentDateKey() : undefined} required aria-labelledby="question-label" aria-invalid={Boolean(stepError)} aria-describedby={`question-hint${stepError ? " step-error" : ""}`} />}</label>}
-            </div>}
-            {!reviewing && (question.key === "agentPhone" || question.key === "clientPhone") && <label className="guided-sms-consent"><input type="checkbox" checked={question.key === "agentPhone" ? agentSmsConsent : clientSmsConsent} onChange={(e) => question.key === "agentPhone" ? setAgentSmsConsent(e.target.checked) : setClientSmsConsent(e.target.checked)} /><span>{question.key === "agentPhone" ? "I agree to receive appointment confirmation and reminder texts from AMG at this number, when available." : "My client has agreed to receive appointment confirmation and reminder texts from AMG at this number, when available."}<small>Optional. Message & data rates may apply. Reply STOP to opt out. <a href="/matchups/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></small></span></label>}
-            {reviewing && <p className="guided-consent-summary">Appointment texts, when available: you {agentSmsConsent ? "opted in" : "did not opt in"}; your client {clientSmsConsent ? "opted in with your confirmation" : "did not opt in"}. You can change this by editing either phone number.</p>}
-            {stepError && <div className="booking-error match-form-error" id="step-error" role="alert">{stepError}</div>}
-            {matchError && <div className="booking-error match-form-error" role="alert">{matchError}<button className="guided-error-action" type="button" onClick={() => goToStep(9, true)}>Choose another date</button></div>}
-            <div className="guided-actions">
-              {(step > 0 || editingReview) && <button className="guided-back" type="button" disabled={matching} onClick={() => goToStep(editingReview ? questions.length : step - 1)}>{editingReview ? "Back to review" : "Back"}</button>}
-              <button className="match-button" type="submit" disabled={matching}>{matching ? <><span className="spinner" />Checking trainers…</> : <>{reviewing ? "Find my trainer" : editingReview ? "Save & review" : step === questions.length - 1 ? "Review answers" : "Continue"}<Icon name="arrow" size={17} /></>}</button>
-            </div>
-            {!reviewing && <p className="guided-reassurance">You can go back and change any answer.</p>}
+        {!hasMatched && <article className="match-card regular-form-card" id="schedule">
+          <div className="regular-form-heading"><a href="/matchups/">← Agent / CFT options</a><h1 ref={formHeadingRef} tabIndex={-1}>Book a matchup</h1><p>Tell us about the appointment. You’ll review a trainer and available times before booking.</p></div>
+          <form className="match-form regular-match-form" onSubmit={handleForm} noValidate>
+            <fieldset><legend>Your details</legend><div className="regular-form-grid">{["agentName", "agentEmail", "agentPhone"].map(renderField)}</div></fieldset>
+            <fieldset><legend>Your client</legend><div className="regular-form-grid">{["clientName", "clientEmail", "clientPhone"].map(renderField)}</div></fieldset>
+            <fieldset><legend>Appointment details</legend><div className="regular-form-grid appointment-fields">{["background", "appointmentType", "clientDescription", "date", "preferredTime"].map(renderField)}</div></fieldset>
+            <fieldset className="regular-text-preferences"><legend>Optional appointment texts</legend><p>You can book without agreeing to texts.</p><label><input type="checkbox" checked={agentSmsConsent} onChange={e => setAgentSmsConsent(e.target.checked)} /><span>I agree to appointment texts at my agent phone number.</span></label><label><input type="checkbox" checked={clientSmsConsent} onChange={e => setClientSmsConsent(e.target.checked)} /><span>My client agreed to appointment texts at their phone number.</span></label><small>When available. Message &amp; data rates may apply. Reply STOP to opt out. <a href="/matchups/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></small></fieldset>
+            {Object.values(fieldErrors).some(Boolean) && <p className="regular-field-error" role="alert">Please check the highlighted fields.</p>}
+            {matchError && <div className="booking-error" role="alert">{matchError}<button className="guided-error-action" type="button" onClick={() => document.getElementById("matchup-date")?.focus()}>Choose another date</button></div>}
+            <button className="match-button regular-submit" type="submit" disabled={matching}>{matching ? "Checking trainers…" : "Find a trainer"}<Icon name="arrow" size={17}/></button>
           </form>
         </article>}
 
@@ -372,7 +358,7 @@ export function AgentPortal() {
               <div className="slot-grid">{selectedTrainer.slots.map((slot) => <button type="button" key={slot} className={selectedSlot === slot ? "selected" : ""} disabled={sendingBooking || bookingUncertain} onClick={() => { if (slot !== selectedSlot) bookingIdRef.current = ""; setSelectedSlot(slot); setBookingError(""); }}><span>{slot}</span>{selectedSlot === slot && <Icon name="check" size={14} />}</button>)}</div>
             </div>
             {bookingError && <div className="booking-error" role="alert">{bookingError}</div>}
-            <div className="result-footer"><div className="result-secondary-actions"><button className="text-button" disabled={sendingBooking || bookingUncertain} onClick={() => { setHasMatched(false); setBookingError(""); goToStep(questions.length); }}>Change details</button>{trainerOptions.length > 1 && <button className="alternate-trainer-button" type="button" disabled={sendingBooking || bookingUncertain} onClick={chooseAnotherTrainer}><Icon name="users" size={16} />Choose another trainer</button>}</div><button className="confirm-button" disabled={!selectedSlot || sendingBooking} onClick={confirmBooking}>{sendingBooking ? <><span className="spinner light" />Sending request…</> : <>{bookingUncertain ? "Check request again" : "Request appointment"}<Icon name="arrow" size={16} /></>}</button></div>
+            <div className="result-footer"><div className="result-secondary-actions"><button className="text-button" disabled={sendingBooking || bookingUncertain} onClick={() => { setHasMatched(false); setBookingError(""); setFieldErrors({}); }}>Change details</button>{trainerOptions.length > 1 && <button className="alternate-trainer-button" type="button" disabled={sendingBooking || bookingUncertain} onClick={chooseAnotherTrainer}><Icon name="users" size={16} />Choose another trainer</button>}</div><button className="confirm-button" disabled={!selectedSlot || sendingBooking} onClick={confirmBooking}>{sendingBooking ? <><span className="spinner light" />Sending request…</> : <>{bookingUncertain ? "Check request again" : "Request appointment"}<Icon name="arrow" size={16} /></>}</button></div>
           </article>
         )}
 
@@ -401,8 +387,7 @@ function PortalFooter({showNote=true}: {showNote?:boolean}) {
 }
 
 export default function HomePage() {
-  const [role,setRole] = useState<"agent"|"cft">("agent");
   const [count,setCount] = useState<number|null>(null);
   useEffect(() => { let active=true; fetch(AMG_BACKEND_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"stats"})}).then(r=>r.ok?r.json():null).then(r=>{if(active && typeof r?.availableToday === "number") setCount(r.availableToday);}).catch(()=>{}); return ()=>{active=false;}; },[]);
-  return <div className="agent-match-page"><header className="agent-match-header"><a className="agent-match-brand" href="/matchups/" style={{textDecoration:"none"}}><span className="logo-wrap"><Image src="/matchups/amg-logo.webp" alt="" width={44} height={44} priority unoptimized/></span><div><strong>AMG</strong><span>Matchup</span></div></a><span className="agent-header-note"><span className="live-dot"/>{count ?? "—"} CFTs available today</span></header><main className="agent-match-main"><section className="portal-welcome-card"><Image className="portal-welcome-mark" src="/matchups/amg-logo.webp" alt="AMG" width={74} height={74} priority unoptimized/><p className="eyebrow">AMG MATCHUP PORTAL</p><h1>Are you an Agent<br/>or a CFT / MD?</h1><p>Choose one to get started. We’ll walk you through it one question at a time.</p><div className="portal-role-choices"><button type="button" aria-pressed={role==="agent"} onClick={()=>setRole("agent")}><span className="portal-role-icon"><Icon name="briefcase" size={21}/></span><strong>Agent</strong><small>Book a field trainer for a client appointment</small></button><button type="button" aria-pressed={role==="cft"} onClick={()=>setRole("cft")}><span className="portal-role-icon"><Icon name="shield" size={21}/></span><strong>CFT / MD</strong><small>Manage your availability and appointment requests</small></button></div><a className="portal-continue" href={role==="agent"?"/matchups/agent/":"/matchups/cft/"}>Continue <Icon name="arrow" size={17}/></a></section><p className="portal-google-summary">AMG Matchup connects agents with Certified Field Trainers for client appointments. Trainers can optionally connect Google Calendar to check busy times and sync AMG appointments.</p><PortalFooter/></main></div>;
+  return <div className="agent-match-page portal-entry-page"><header className="agent-match-header"><a className="agent-match-brand" href="/matchups/" style={{textDecoration:"none"}}><span className="logo-wrap"><Image src="/matchups/amg-logo.webp" alt="" width={44} height={44} priority unoptimized/></span><div><strong>AMG</strong><span>Matchup</span></div></a><span className="agent-header-note"><span className="live-dot"/>{count ?? "—"} CFTs available today</span></header><main className="agent-match-main"><section className="portal-welcome-card regular-portal-entry"><p className="eyebrow">AMG MATCHUP PORTAL</p><h1>How can we help?</h1><p>Choose your workspace to get started.</p><div className="portal-entry-choices"><a href="/matchups/agent/"><span className="portal-entry-icon"><Icon name="briefcase" size={23}/></span><span><strong>Agent</strong><small>Enter a client and book a field trainer.</small></span><Icon name="chevron" size={20}/></a><a href="/matchups/cft/"><span className="portal-entry-icon"><Icon name="shield" size={23}/></span><span><strong>CFT / MD</strong><small>Open your schedule and appointment requests.</small></span><Icon name="chevron" size={20}/></a></div><p className="portal-entry-account-note">Already signed in to AMG? Your approved CFT workspace uses the same account.</p></section><PortalFooter showNote={false}/></main></div>;
 }

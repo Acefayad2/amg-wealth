@@ -574,6 +574,10 @@ export default function CFTWorkspace() {
     return <div className="cft-auth-page"><header className="cft-auth-header"><a href="/matchups/" className="agent-match-brand">AMG Matchup</a></header><main className="cft-auth-main"><article className="cft-auth-card cft-approval-status"><h1>{applicationStatus === "pending" ? "Your application is awaiting approval." : "Your CFT application was not approved."}</h1><p>{applicationStatus === "pending" ? "AMG received your trainer profile. An administrator must approve it before you can manage availability, connect a calendar or receive bookings." : "Contact your AMG team if you have questions about this decision."}</p><p>Signed in as {accountUser?.email}</p><button className="confirm-button full" onClick={() => setApprovalRefresh(value => value + 1)}>Check approval status</button><button className="auth-reset-button" onClick={() => void supabase.auth.signOut({ scope: "local" })}>Sign out</button></article></main></div>;
   }
 
+  if (!loading && !trainer) {
+    return <div className="cft-auth-page"><main className="cft-auth-main"><article className="cft-auth-card cft-entry-status"><p className="eyebrow">Your AMG account</p><h1>Trainer workspace unavailable</h1><p>{error || "This account does not have a linked active trainer profile."}</p><a className="confirm-button full" href="/matchups/agent/">Book as an Agent</a><button className="auth-reset-button" onClick={() => setApprovalRefresh(value => value + 1)}>Check my CFT access again</button><a className="regular-back-link" href="/matchups/">Back to Agent / CFT options</a></article></main></div>;
+  }
+
   const name = trainer?.display_name || (role === "admin" ? "AMG Administrator" : "Trainer");
   return (
     <div className="app-shell cft-portal live-cft-workspace">

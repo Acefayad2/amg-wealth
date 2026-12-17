@@ -39,13 +39,6 @@ body.amg-matchup-theme .regular-portal-entry > p { color: #627064; font-size: 14
 .portal-entry-choices small { margin-top: 5px; font-size: 13px; line-height: 1.5; opacity: .8; }
 .portal-entry-choices a:focus-visible { outline: 3px solid #b39336; outline-offset: 3px; }
 body.amg-matchup-theme .regular-portal-entry .portal-entry-account-note { font-size: 12px; }
-body[data-amg-app-embed] .agent-match-header { display: none; }
-body.amg-matchup-theme[data-amg-app-embed] .agent-match-page { min-height: 100dvh; }
-body.amg-matchup-theme[data-amg-app-embed] .agent-match-main { width: calc(100% - 24px); padding: 14px 0 24px; }
-body.amg-matchup-theme[data-amg-app-embed] .regular-form-card { padding: 18px 16px; }
-body.amg-matchup-theme[data-amg-app-embed] .regular-portal-entry { padding: 22px 18px; }
-body.amg-matchup-theme[data-amg-app-embed] .portal-flow-footer { padding-bottom: max(18px,env(safe-area-inset-bottom)); }
-body.amg-matchup-theme[data-amg-app-embed] .cft-auth-main { min-height: 100dvh; padding: 18px 12px; }
 body.amg-matchup-theme .cft-entry-status { max-width: 520px; padding: 24px; border: 1px solid #dbe3d8; background: #fff; box-shadow: none; }
 body.amg-matchup-theme .cft-entry-status h1 { font-size: 29px; }
 @media(max-width:680px) {
@@ -56,10 +49,6 @@ body.amg-matchup-theme .cft-entry-status h1 { font-size: 29px; }
   .portal-entry-choices strong { font-size: 20px; }
   body.amg-matchup-theme .regular-field :is(input,select,textarea) { font-size: 16px; }
 }
-body.amg-matchup-theme[data-amg-app-embed] :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px; }
-body.amg-matchup-theme[data-amg-app-embed] :is(.icon-button,.quick-book,.auth-reset-button) { min-height: 44px; }
 @media(max-width:680px) {
   body.amg-matchup-theme .live-cft-workspace .quick-book { width: auto; padding-inline: 12px; font-size: 13px; }
-  body.amg-matchup-theme[data-amg-app-embed] .live-cft-workspace .content { padding: 20px 14px 36px; }
-  body.amg-matchup-theme[data-amg-app-embed] .live-cft-workspace .topbar { padding-inline: 14px; }
 }

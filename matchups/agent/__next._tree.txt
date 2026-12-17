@@ -1,4 +1,4 @@
-:HL["/matchups/_next/static/chunks/1usre0qkzpcxy.css","style"]
+:HL["/matchups/_next/static/chunks/2fktoeqo4tb7s.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"agent","h":96,"c":"$Q2"}]]
-0:{"b":"PE8utpcpPy7Co4o0LnTJT","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"sxWZWllaSghobvFFaEPpw","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

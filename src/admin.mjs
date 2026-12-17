@@ -16,6 +16,8 @@ let startupBusy = false;
 let accountUserId = null;
 
 function renderAccountProfile(user, profile = null) {
+  const reportStatus = $("#licensing-report-status");
+  if (accountUserId !== (user?.id || null) && reportStatus) reportStatus.textContent = "";
   if (accountUserId !== (user?.id || null)) $("#guest-chat-dialog")?.close?.();
   accountUserId = user?.id || null;
   $("#account-profile").hidden = !user;
@@ -1273,6 +1275,20 @@ $('#calendar-unlock-form').addEventListener('submit', async event => {
 $('#calendar-copy-link').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#calendar-feed-url').value); $('#calendar-settings-status').textContent = 'Private link copied.'; } catch { $('#calendar-feed-url').select(); $('#calendar-settings-status').textContent = 'Select and copy the private link.'; } });
 $('#calendar-reset-link').addEventListener('click', async () => { if (!confirm('Reset the private link? Existing Google subscriptions will stop updating until the new link is added.')) return; try { await showCalendarConnection('rotate'); $('#calendar-settings-status').textContent = 'Link reset. Add the new link in Google Calendar.'; } catch (error) { $('#calendar-settings-status').textContent = error.message; } });
 $("#refresh-licensing").addEventListener("click", () => { void loadLicensing(1); void loadExamCalendar(); });
+$("#email-licensing-report").addEventListener("click", async event => {
+  const actor = accountUserId, button = event.currentTarget;
+  if (!actor || button.disabled || licensingState.preview) return;
+  button.disabled = true;
+  $("#licensing-report-status").textContent = 'Sending this month’s incomplete licensing progress to Simi…';
+  try {
+    const result = await licensingCalendarRequest('/api/admin/licensing-report', { action: 'send' });
+    if (accountUserId !== actor) return;
+    $("#licensing-report-status").textContent = ['sent','already_sent'].includes(result.status)
+      ? 'Report accepted by AMG’s email provider for Simi. Delivery is checked separately. Daily updates run at 9 AM Eastern.'
+      : 'The send result is uncertain. The original report reference is retained; checking again will not send a duplicate.';
+  } catch (error) { if (accountUserId === actor) $("#licensing-report-status").textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $("#previous-licensing").addEventListener("click", () => loadLicensing(licensingState.page - 1));
 $("#next-licensing").addEventListener("click", () => loadLicensing(licensingState.page + 1));
 $("#add-license-person").addEventListener("click", () => openLicensingPerson());

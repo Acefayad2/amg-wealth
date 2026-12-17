@@ -132,13 +132,14 @@
         <div class="licensing-settings-row"><button id="licensing-settings" class="secondary" type="button">⚙ Settings</button><button id="licensing-learning" class="secondary" type="button" aria-haspopup="dialog">Coursework &amp; mock exams</button></div>
         <header class="topbar licensing-topbar">
           <div><p class="eyebrow">AMG team development</p><h1 id="licensing-title">Licensing pipeline</h1><p class="muted">Track each person through the five steps from booking an exam to carrier appointment.</p></div>
-          <div class="licensing-head-actions"><button id="refresh-licensing" class="secondary" type="button">Refresh</button><button id="add-license-person" class="primary" type="button">Add person</button></div>
+          <div class="licensing-head-actions"><button id="email-licensing-report" class="secondary" type="button">Email Simi’s monthly report</button><button id="refresh-licensing" class="secondary" type="button">Refresh</button><button id="add-license-person" class="primary" type="button">Add person</button></div>
         </header>
         <div id="licensing-metrics" class="licensing-metrics" aria-label="Filter licensing pipeline" role="group"></div>
         <section class="licensing-exam-calendar" aria-labelledby="exam-week-heading"><header><div><p class="eyebrow">EXAM SCHEDULE · EASTERN TIME</p><h2 id="exam-week-heading">This week</h2><p id="exam-week-summary" class="muted" role="status" aria-live="polite"></p></div><div class="exam-week-controls"><button id="exam-week-previous" class="secondary" type="button" aria-label="Previous exam week">←</button><button id="exam-week-today" class="secondary" type="button">This week</button><button id="exam-week-next" class="secondary" type="button" aria-label="Next exam week">→</button></div></header><div id="exam-week-grid" class="exam-week-grid" aria-busy="false"></div><p id="exam-week-error" class="form-error" role="alert"></p></section>
         <div class="licensing-toolbar"><label>Find a person<input id="licensing-search" type="search" placeholder="Name, email, or recruiter" autocomplete="off"></label><label>Exam stage<select id="licensing-filter"><option value="">All stages</option><option value="studying">Studying</option><option value="scheduled">Scheduled</option><option value="rescheduled">Rescheduled</option><option value="failed">Retake needed</option><option value="passed">Passed exam</option></select></label></div>
         <p id="licensing-summary" class="inquiries-summary" role="status" aria-live="polite"></p>
         <p id="licensing-error" class="form-error" role="alert" hidden></p>
+        <p id="licensing-report-status" role="status" aria-live="polite"></p>
         <div id="licensing-list" class="licensing-list" aria-busy="false"></div>
         <nav id="licensing-pagination" class="inquiries-pagination" aria-label="Licensing progress pages" hidden>
           <button id="previous-licensing" class="secondary" type="button">Previous</button>

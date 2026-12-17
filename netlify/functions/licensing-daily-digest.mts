@@ -1,6 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import type { Config, Context } from '@netlify/functions';
-import { getInquiryPool } from './_shared/inquiry-db.mts';
+import { getLicensingDigestPeople } from './_shared/licensing-digest-data.mts';
 import { createLicensingDigestJob, DIGEST_STORE } from '../../integrations/licensing-digest.mjs';
 
 export default async function licensingDailyDigest(_request: Request, context: Context) {
@@ -8,16 +8,7 @@ export default async function licensingDailyDigest(_request: Request, context: C
     production: context.deploy.context === 'production',
     apiKey: Netlify.env.get('AMG_LICENSING_RESEND_KEY'),
     getStore: () => getStore({ name: DIGEST_STORE, consistency: 'strong' }),
-    getPeople: async now => {
-      const { rows } = await getInquiryPool().query(`SELECT id, full_name AS name, track,
-        exam_date::text AS exam_date, exam_time::text AS exam_time, exam_status, tasks,
-        blocker, next_action, follow_up_date::text AS follow_up_date, created_at
-        FROM amg_private.licensing_people
-        WHERE created_at >= (date_trunc('month', $1::timestamptz AT TIME ZONE 'America/New_York') AT TIME ZONE 'America/New_York')
-          AND created_at < ((date_trunc('month', $1::timestamptz AT TIME ZONE 'America/New_York') + interval '1 month') AT TIME ZONE 'America/New_York')
-        ORDER BY full_name, id`, [now]);
-      return rows;
-    },
+    getPeople: getLicensingDigestPeople,
   });
   const result = await run();
   console.log(JSON.stringify({ licensingDigest: result }));

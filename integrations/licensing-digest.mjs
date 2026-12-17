@@ -42,13 +42,13 @@ export function licensingDigest(people, now = Date.now()) {
   };
 }
 
-export function createLicensingDigestJob({ getPeople, getStore, apiKey, production = true, send = fetch, now = () => Date.now() }) {
+export function createLicensingDigestJob({ getPeople, getStore, apiKey, production = true, manual = false, send = fetch, now = () => Date.now() }) {
   return async () => {
     const local = easternDay(now());
     if (!production) return { status: 'preview_disabled' };
-    if (local.hour !== 9) return { status: 'not_due' };
+    if (!manual && local.hour !== 9) return { status: 'not_due' };
     if (!apiKey) return { status: 'not_configured' };
-    const store = getStore(), key = `daily/${local.day}`;
+    const store = getStore(), key = `${manual ? 'manual' : 'daily'}/${local.day}`;
     let record = await store.get(key, { type: 'json' });
     if (record?.status === 'sent') return { status: 'already_sent', day: local.day, emailId: record.emailId };
     if (record?.status === 'rejected') return { status: 'needs_review', day: local.day };
@@ -66,7 +66,7 @@ export function createLicensingDigestJob({ getPeople, getStore, apiKey, producti
     const report = record.report;
     try {
       const response = await send('https://api.resend.com/emails', {
-        method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'idempotency-key': `amg-simi-licensing/${local.day}` },
+        method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'idempotency-key': `amg-simi-licensing/${manual ? 'manual/' : ''}${local.day}` },
         body: JSON.stringify({ from: DIGEST_FROM, to: [DIGEST_TO], subject: report.subject, text: report.text, html: report.html }),
         signal: AbortSignal.timeout(15000),
       });

@@ -6,10 +6,10 @@ import { licensingSteps } from '../licensing-progress/steps.js';
 const winter9 = Date.parse('2026-12-16T14:00:00Z');
 const person = (id, extra = {}) => ({ id, name: id, created_at: '2026-12-02T10:00:00Z', tasks: {}, exam_status: 'studying', track: 'both', ...extra });
 const completeTasks = Object.fromEntries(licensingSteps.flatMap(step => step.tasks).map(key => [key, { done: true }]));
-function fixture({ now = winter9, apiKey = 'fixture-key', production = true, people = [person('Aster')], send } = {}) {
+function fixture({ now = winter9, apiKey = 'fixture-key', production = true, manual = false, people = [person('Aster')], send } = {}) {
   const entries = new Map(); let reads = 0; const calls = [];
   const store = { get: async key => entries.get(key), setJSON: async (key, value, options) => { if (options?.onlyIfNew && entries.has(key)) return { modified: false }; entries.set(key, value); return { modified: true }; } };
-  const run = createLicensingDigestJob({ getStore: () => store, getPeople: async () => { reads++; return people; }, apiKey, production, now: () => now,
+  const run = createLicensingDigestJob({ getStore: () => store, getPeople: async () => { reads++; return people; }, apiKey, production, manual, now: () => now,
     send: async (url, options) => { calls.push({ url, options }); return send ? send(url, options) : Response.json({ id: 'email-fixture' }); } });
   return { run, entries, calls, people, get reads() { return reads; } };
 }
@@ -98,4 +98,26 @@ test('database failure cannot send a misleading empty report', async () => {
   let sent = false;
   const run = createLicensingDigestJob({ apiKey: 'fixture-key', now: () => winter9, getStore: () => ({ get: async () => null }), getPeople: async () => { throw Error('unavailable'); }, send: async () => { sent = true; return Response.json({ id: 'unexpected' }); } });
   assert.equal((await run()).status, 'read_failed'); assert.equal(sent, false);
+});
+
+test('explicit manual report uses actual current time outside the daily window and deduplicates separately', async () => {
+  const now=Date.parse('2026-12-17T22:00:00Z');
+  const f=fixture({now,manual:true,people:[person('Added this afternoon',{created_at:'2026-12-17T20:00:00Z'})]});
+  assert.equal((await f.run()).status,'sent');
+  assert.equal((await f.run()).status,'already_sent');
+  assert.equal(f.calls.length,1);
+  assert.match(f.calls[0].options.body,/Added this afternoon/);
+  assert.equal(f.calls[0].options.headers['idempotency-key'],'amg-simi-licensing/manual/2026-12-17');
+  assert(f.entries.has('manual/2026-12-17'));assert(!f.entries.has('daily/2026-12-17'));
+  assert.equal((await fixture({now}).run()).status,'not_due');
+});
+test('manual retries after an uncertain provider reply retain the original exact report and key',async()=>{
+  let attempts=0;
+  const f=fixture({manual:true,send:async()=>{if(!attempts++)throw Error('reply lost');return Response.json({id:'manual-receipt'});}});
+  assert.equal((await f.run()).status,'retry_pending');
+  f.people.push(person('Later entry'));
+  assert.equal((await f.run()).status,'sent');
+  assert.equal(f.calls[0].options.body,f.calls[1].options.body);
+  assert.equal(f.calls[0].options.headers['idempotency-key'],f.calls[1].options.headers['idempotency-key']);
+  assert.equal((await f.run()).status,'already_sent');
 });

@@ -4,6 +4,7 @@ export function createLicensingDigestJob(options: {
   getStore: () => any;
   apiKey?: string;
   production?: boolean;
+  manual?: boolean;
   send?: typeof fetch;
   now?: () => number;
 }): () => Promise<any>;

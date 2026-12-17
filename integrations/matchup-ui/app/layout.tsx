@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./reference-theme.css";
 import "./regular-portal.css";
-import EmbedMode from "./EmbedMode";
 
 export const metadata: Metadata = {
   title: "AMG Matchup Portal",
@@ -26,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="amg-reference-theme amg-matchup-theme"><EmbedMode />{children}</body>
+      <body className="amg-reference-theme amg-matchup-theme">{children}</body>
     </html>
   );
 }

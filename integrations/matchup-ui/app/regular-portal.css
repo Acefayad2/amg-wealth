@@ -1,0 +1,65 @@
+/* Normal booking form and the two-option entry, shared with the regular portal. */
+body.amg-matchup-theme .regular-form-card { max-width: 900px; padding: 24px; border: 1px solid #d9e1d9; border-radius: 20px; background: #fff; color: #173d30; box-shadow: 0 6px 22px #143b2b06; }
+body.amg-matchup-theme .agent-match-main:has(.regular-form-card) { width: min(900px, calc(100% - 32px)); }
+.regular-form-heading > a,.regular-back-link { display: inline-flex; min-height: 44px; align-items: center; color: #365c46; font-size: 13px; text-underline-offset: 3px; }
+.regular-form-heading h1 { margin: 4px 0 9px; font-family: Georgia, serif; font-size: 32px; font-weight: 600; letter-spacing: -.035em; line-height: 1.15; }
+.regular-form-heading p { margin: 0 0 25px; color: #617067; font-size: 14px; line-height: 1.6; }
+body.amg-matchup-theme .regular-match-form { display: grid; grid-template-columns: 1fr; gap: 25px; margin: 0; }
+.regular-match-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.regular-match-form legend { width: 100%; margin-bottom: 15px; padding: 0 0 10px; border-bottom: 1px solid #dfe7dd; color: #173d30; font-size: 17px; font-weight: 700; }
+.regular-form-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.regular-form-grid.appointment-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.regular-field { display: block; min-width: 0; }
+body.amg-matchup-theme .regular-match-form .regular-field > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin: 0 0 7px; color: #254536; font-size: 13px; font-weight: 650; }
+.regular-field > span small { color: #68766b; font-size: 11px; font-weight: 500; }
+body.amg-matchup-theme .regular-field :is(input,select,textarea) { display: block; width: 100%; min-width: 0; min-height: 48px; padding: 11px 12px; border: 1px solid #bfcebf; border-radius: 10px; outline: none; background: #fbfdf9; box-shadow: none; color: #183f30; color-scheme: light; font: inherit; font-size: 16px; }
+body.amg-matchup-theme .regular-field select { appearance: auto; }
+body.amg-matchup-theme .regular-field textarea { resize: vertical; min-height: 110px; }
+body.amg-matchup-theme .regular-field :is(input,select,textarea):focus { border-color: #547d56; box-shadow: 0 0 0 3px #b5cdaa59; }
+body.amg-matchup-theme .regular-field [aria-invalid=true] { border-color: #a83d37; }
+.regular-field.wide { grid-column: 1 / -1; }
+.regular-field > small { display: block; margin-top: 7px; color: #66756b; font-size: 12px; line-height: 1.5; }
+.regular-field-error,.regular-field > .regular-field-error { color: #9b332c; font-size: 13px; line-height: 1.5; }
+.regular-text-preferences > p { margin: 0 0 12px; color: #617067; font-size: 13px; }
+.regular-text-preferences > label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 8px 0; padding: 11px; border-radius: 10px; background: #f1f6ee; }
+body.amg-matchup-theme .regular-text-preferences input { appearance: auto; width: 20px; height: 20px; min-height: 20px; flex: 0 0 20px; margin: 0; padding: 0; accent-color: #225b40; }
+body.amg-matchup-theme .regular-text-preferences label > span { margin: 0; color: #31503d; font-size: 13px; line-height: 1.5; }
+.regular-text-preferences > small { display: block; color: #677469; font-size: 12px; line-height: 1.6; }
+body.amg-matchup-theme .regular-submit { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin: 0; border: 0; border-radius: 12px; background: #164b35; box-shadow: none; color: #fff; font-size: 16px; font-weight: 700; }
+body.amg-matchup-theme .regular-portal-entry { padding: 28px; border: 1px solid #dbe3d8; border-radius: 22px; background: #fff; box-shadow: 0 6px 24px #163d2b06; }
+body.amg-matchup-theme .regular-portal-entry h1 { margin: 12px 0 10px; font-size: 35px; line-height: 1.15; }
+body.amg-matchup-theme .regular-portal-entry > p { color: #627064; font-size: 14px; line-height: 1.6; }
+.portal-entry-choices { display: grid; gap: 13px; margin: 24px 0 16px; }
+.portal-entry-choices a { display: flex; align-items: center; gap: 14px; min-height: 100px; padding: 18px 16px; border: 1px solid #bdcfbc; border-radius: 16px; background: #edf4e9; color: #153e2d; text-align: left; text-decoration: none; }
+.portal-entry-choices a:nth-child(2) { background: #173e2d; color: #fff; border-color: #173e2d; }
+.portal-entry-choices a > span:nth-child(2) { min-width: 0; flex: 1; }
+.portal-entry-icon { flex: 0 0 38px; display: grid; place-items: center; width: 38px; height: 42px; }
+.portal-entry-choices strong,.portal-entry-choices small { display: block; }
+.portal-entry-choices strong { font-size: 21px; line-height: 1.3; }
+.portal-entry-choices small { margin-top: 5px; font-size: 13px; line-height: 1.5; opacity: .8; }
+.portal-entry-choices a:focus-visible { outline: 3px solid #b39336; outline-offset: 3px; }
+body.amg-matchup-theme .regular-portal-entry .portal-entry-account-note { font-size: 12px; }
+body[data-amg-app-embed] .agent-match-header { display: none; }
+body.amg-matchup-theme[data-amg-app-embed] .agent-match-page { min-height: 100dvh; }
+body.amg-matchup-theme[data-amg-app-embed] .agent-match-main { width: calc(100% - 24px); padding: 14px 0 24px; }
+body.amg-matchup-theme[data-amg-app-embed] .regular-form-card { padding: 18px 16px; }
+body.amg-matchup-theme[data-amg-app-embed] .regular-portal-entry { padding: 22px 18px; }
+body.amg-matchup-theme[data-amg-app-embed] .portal-flow-footer { padding-bottom: max(18px,env(safe-area-inset-bottom)); }
+body.amg-matchup-theme[data-amg-app-embed] .cft-auth-main { min-height: 100dvh; padding: 18px 12px; }
+body.amg-matchup-theme .cft-entry-status { max-width: 520px; padding: 24px; border: 1px solid #dbe3d8; background: #fff; box-shadow: none; }
+body.amg-matchup-theme .cft-entry-status h1 { font-size: 29px; }
+@media(max-width:680px) {
+  .regular-form-grid,.regular-form-grid.appointment-fields { grid-template-columns: 1fr; }
+  body.amg-matchup-theme .regular-portal-entry h1 { font-size: 31px; }
+  .regular-form-heading h1 { font-size: 28px; }
+  .portal-entry-choices a { gap: 9px; padding: 15px 12px; }
+  .portal-entry-choices strong { font-size: 20px; }
+  body.amg-matchup-theme .regular-field :is(input,select,textarea) { font-size: 16px; }
+}
+body.amg-matchup-theme[data-amg-app-embed] :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px; }
+body.amg-matchup-theme[data-amg-app-embed] :is(.icon-button,.quick-book,.auth-reset-button) { min-height: 44px; }
+@media(max-width:680px) {
+  body.amg-matchup-theme .live-cft-workspace .quick-book { width: auto; padding-inline: 12px; font-size: 13px; }
+  body.amg-matchup-theme[data-amg-app-embed] .live-cft-workspace .content { padding: 20px 14px 36px; }
+  body.amg-matchup-theme[data-amg-app-embed] .live-cft-workspace .topbar { padding-inline: 14px; }
+}

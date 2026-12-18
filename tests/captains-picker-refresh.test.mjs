@@ -17,4 +17,7 @@ test('background tracker reads preserve existing picker/row nodes; changed recor
  assert.equal(lookup('#captains-month').disabled,false);assert.equal(lookup('#captains-date').disabled,false);
  state.guests[0].attendance='attended';scope.render();assert.equal(lookup('#captains-list').writes,2);assert.match(lookup('#captains-list').innerHTML,/attended/);
  lookup('#captains-list').childNodes=[];scope.render();assert.equal(lookup('#captains-list').writes,3,'cleared private rows render again after a new verified session');
+ state.guests.push({id:'same-event',name:'Another person',team:'ACE',eventDate:'2026-12-19',attendance:'pending'},{id:'other-event',name:'Fictional guest',team:'AMG',eventDate:'2026-12-22',attendance:'pending'});
+ state.query='fictional guest';scope.render();assert.equal(lookup('#captains-list').innerHTML,'guestattended');assert.match(lookup('#captains-summary').textContent,/2 guests for this event.*1 matching search/);
+ state.query='ACE';scope.render();assert.equal(lookup('#captains-list').innerHTML,'same-eventpending');
 });

@@ -117,6 +117,10 @@ function individualRanking(guests) {
   }).slice(0, 5);
 }
 
+function individualSummary(guests) {
+  return { rows: individualRanking(guests), credited: guests.filter(g => g.inviter && !g.inviterConflict).length, total: guests.length };
+}
+
 export function boardModel(guests, params = new URLSearchParams(), now = Date.now()) {
   const visits = uniqueVisits(guests.filter(g => DAY.test(g.day)));
   const currentMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' }).format(new Date(now));
@@ -138,7 +142,8 @@ export function boardModel(guests, params = new URLSearchParams(), now = Date.no
   const monthlyInviters = ranking(monthly, 'invited');
   const monthlyAttendance = ranking(monthly, 'attended');
   return { month, months, day, metric, baseshop,
-    individualInviters: { rows: individualRanking(monthly), credited: monthly.filter(g => g.inviter && !g.inviterConflict).length, total: monthly.length },
+    individualInviters: individualSummary(monthly),
+    eventIndividualInviters: individualSummary(selected),
     monthTotals: totals(monthly), monthRanking: ranking(monthly, metric),
     monthHighlights: {
       inviters: monthlyInviters.filter(row => row.invited > 0 && row.rank <= 3),
@@ -147,7 +152,8 @@ export function boardModel(guests, params = new URLSearchParams(), now = Date.no
     events: dates.map(date => {
       const group = monthly.filter(g => g.day === date);
       const leaders = ranking(group, 'invited').filter(row => row.leader);
-      return { date, ...totals(group), leaders: leaders.map(row => row.name) };
+      const topInviters = individualRanking(group).filter(row => row.captain).map(({name, invited}) => ({name, invited}));
+      return { date, ...totals(group), leaders: leaders.map(row => row.name), topInviters };
     }),
     eventTotals: totals(selected), eventRanking: ranking(selected, metric),
     teams,

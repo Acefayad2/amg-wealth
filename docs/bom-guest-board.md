@@ -100,3 +100,23 @@ conflicting credit, code reuse, name/phone variants, private identifiers,
 concurrent sidecar writes, original SMS history preservation and fixture
 exclusion. Desktop and 390px fictional UI reviews passed with no overflow.
 Evidence lives outside the publication root under `../evidence/individual-*`.
+
+## Daily individual leaderboards (December 17, 2026)
+
+Each BOM date card now names that exact day's leading individual inviter and
+invited count. Selecting a date opens **Top 5 inviters for this day**, using the
+existing bubble cards and Captain hat for first place. Equal totals share rank
+and Captain, with the existing five-person/alphabetical tie limit.
+
+Daily rankings use the same exact-event deduplication and verified inviter credit
+as the monthly board. Another event, another month, the baseshop guest filter or
+the Invited/Attended baseshop switch cannot change a day's individual invitation
+ranking. The section displays credit coverage and does not invent inviters for
+missing or conflicting metadata. Monthly Top 5 remains monthly. Attendance still
+requires an admin's recorded attendance, independently of SMS replies.
+
+The website and embedded app read the same server-rendered board and refresh
+path. This release changes no guest records, attendance, credit sidecars, SMS,
+accounts or permissions and requires no app binary update. Validation covers
+different leaders on different days, exact dedup, tied Captains, partial/conflicting
+credit, filter boundaries, Top 5, private-field exclusion and unique heading IDs.

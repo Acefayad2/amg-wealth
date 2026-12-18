@@ -29,6 +29,33 @@ test('monthly Top 5 uses individuals, attendance stays separate, pinned BOM does
  assert.deepEqual(m.individualInviters,boardModel(rows,new URLSearchParams('month=2026-12'),now).individualInviters);
 });
 
+test('daily inviter leaders use the exact event, deduplicate guests and ignore guest-list filters',()=>{
+ const a=person('Aster','Lane','2025550101','AL1234'),b=person('Bianca','Stone','2025550102','BS1234'),c=person('Cameron','Reed','2025550103','CR1234');
+ const rows=[...Array.from({length:3},(_,i)=>visit(`a-${i}`,a,{team:'ACE'})),...Array.from({length:2},(_,i)=>visit(`c-${i}`,c,{attendance:i===0?'attended':'pending'})),visit('b-day-one',b),...Array.from({length:4},(_,i)=>visit(`b-${i}`,b,{day:'2026-12-22'})),visit('missing',null),visit('other-month',a,{day:'2026-11-19'})];
+ rows.push({...rows[0]});
+ const m=boardModel(rows,new URLSearchParams('month=2026-12&bom=2026-12-19&team=ACE&rank=attended'),now);
+ assert.deepEqual(m.eventIndividualInviters.rows.map(r=>[r.name,r.invited]),[['Aster Lane',3],['Cameron Reed',2],['Bianca Stone',1]]);
+ assert.equal(m.eventIndividualInviters.credited,6);assert.equal(m.eventIndividualInviters.total,7);assert.equal(m.guests.length,3);assert.equal(m.eventIndividualInviters.rows[1].attended,1);
+ assert.equal(m.individualInviters.rows[0].name,'Bianca Stone');assert.equal(m.individualInviters.rows[0].invited,5);
+ assert.deepEqual(m.events.find(e=>e.date==='2026-12-19').topInviters,[{name:'Aster Lane',invited:3}]);
+ const later=boardModel(rows,new URLSearchParams('month=2026-12&bom=2026-12-22'),now);
+ assert.deepEqual(later.eventIndividualInviters.rows.map(r=>[r.name,r.invited]),[['Bianca Stone',4]]);assert.deepEqual(later.individualInviters,m.individualInviters);
+ assert.deepEqual(boardModel(rows,new URLSearchParams('month=2026-12&bom=2026-11-19'),now).eventIndividualInviters.rows,[]);
+});
+
+test('daily Top 5 shares Captain for ties, withholds conflicts and does not expose private credit',async()=>{
+ const rows=Array.from({length:7},(_,i)=>visit(`daily-${i}`,person(`Agent${i}`,'Sample',`202555010${i}`,`CODE${i}`)));
+ rows.push(visit('conflict',person(),{inviterConflict:true}),visit('missing',null));
+ const m=boardModel(rows,new URLSearchParams('month=2026-12&bom=2026-12-19'),now);
+ assert.equal(m.eventIndividualInviters.rows.length,5);assert.ok(m.eventIndividualInviters.rows.every(r=>r.captain&&r.rank===1));assert.equal(m.eventIndividualInviters.credited,7);assert.equal(m.eventIndividualInviters.total,9);
+ const html=await renderBoard(rows,new URLSearchParams('month=2026-12&bom=2026-12-19'),now).text();
+ assert.equal((html.match(/id="individual-inviters-title"/g)||[]).length,1);assert.equal((html.match(/id="event-inviters-title"/g)||[]).length,1);
+ const daily=html.match(/<section class="individual-highlights" aria-labelledby="event-inviters-title">([\s\S]*?)<\/section>/)[1];
+ assert.match(daily,/Top 5 inviters for this day/);assert.match(daily,/Saturday, Dec 19/);assert.match(daily,/7 of 9/);assert.match(daily,/2 awaiting inviter details/);assert.equal((daily.match(/class="captain-hat"/g)||[]).length,5);
+ for(const hidden of [rows[0].inviter.id,rows[0].inviter.phoneId,'CODE0','2025550100'])assert.ok(!html.includes(hidden));
+ assert.doesNotMatch(await renderBoard(rows,new URLSearchParams('month=2026-12'),now).text(),/id="event-inviters-title"/);
+});
+
 test('exact name/code or phone/code bridges variants, shared code alone cannot combine different people',()=>{
  const a=person('Aster','Sample','2025550101','1234567');
  const spelling=person('Asterlong','Sample','2025550101','1234567');

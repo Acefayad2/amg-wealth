@@ -19,7 +19,7 @@ async function records(store, now) {
       items.push({ id: page[index].key, identity: guest.phoneHash || page[index].key, name: guest.name || 'Guest name pending', team: team(guest.team), day: eventDay(guest), response: guest.response?.choice || null, responseMeaning: guest.response?.meaning || null, responseAt: guest.response?.receivedAt || '', optedOut: guest.smsOptedOut === true, attendance: attendance[index]?.status || 'pending', attendanceAt: attendance[index]?.updatedAt || '', source: guest.source || 'form', isTest: !!testReason, testReason, invitation: guest.booking?.source === 'quo_sync' ? { body: guest.booking.body, venue: guest.booking.venue, time: guest.booking.time, status: guest.booking.status, sentAt: guest.booking.sentAt } : null });
     }
   }
-  const present = ({ identity, day, optedOut, attendanceAt, ...item }) => ({ ...item, eventDate: day, smsOptedOut: optedOut });
+  const present = ({ identity, day, optedOut, ...item }) => ({ ...item, eventDate: day, smsOptedOut: optedOut });
   const sort = rows => rows.map(present).sort((a,b) => b.eventDate.localeCompare(a.eventDate) || a.name.localeCompare(b.name));
   return { guests: sort(items), canonicalGuests: sort(uniqueVisits(items.filter(item => !item.isTest))), checkedAt: new Date(now).toISOString() };
 }
@@ -29,7 +29,11 @@ export function createAdminCaptainsHandler({ authenticate, getStore, syncReplies
     try {
       const admin = await authenticate(req);
       const store = getStore();
-      if (req.method === 'GET') return json(await records(store, now()));
+      if (req.method === 'GET') {
+        const snapshot = await records(store, now());
+        if ((await authenticate(req)).id !== admin.id) return json({ error: 'Admin access changed. Sign in again.' }, 403);
+        return json(snapshot);
+      }
       if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
       const length = Number(req.headers.get('content-length'));
       if (length > 4096) return json({ error: 'Request too large.' }, 413);
@@ -45,10 +49,19 @@ export function createAdminCaptainsHandler({ authenticate, getStore, syncReplies
       }
       if (input?.action === 'set_attendance') {
         if (!GUEST_ID.test(input.id || '') || !['pending', 'attended', 'no_show'].includes(input.status)) return json({ error: 'Invalid attendance update.' }, 400);
+        if (typeof input.expectedAttendanceAt !== 'string' || !['pending','attended','no_show'].includes(input.expectedAttendance) || typeof input.expectedEventDate !== 'string') return json({ error: 'Refresh the guest list before saving attendance.' }, 409);
         const guest = await store.get(input.id, { type: 'json' });
         if (!guest || isExpired(guest, now())) return json({ error: 'Guest unavailable.' }, 404);
-        await store.setJSON(attendanceKey(input.id), { status: input.status, updatedAt: new Date(now()).toISOString(), updatedBy: admin.id });
-        return json({ status: input.status });
+        if (eventDay(guest) !== input.expectedEventDate) return json({ error: 'This guest’s event changed. Refresh and review the current event.' }, 409);
+        const saved = await store.getWithMetadata(attendanceKey(input.id), { type: 'json' });
+        if ((saved?.data?.updatedAt || '') !== input.expectedAttendanceAt || (saved?.data?.status || 'pending') !== input.expectedAttendance) return json({ error: 'Attendance changed on another screen. Refresh and review it before saving.' }, 409);
+        if ((await authenticate(req)).id !== admin.id) return json({ error: 'Admin access changed. Sign in again.' }, 403);
+        const currentGuest = await store.get(input.id, { type: 'json' });
+        if (!currentGuest || isExpired(currentGuest, now()) || eventDay(currentGuest) !== input.expectedEventDate) return json({ error: 'The guest or event changed. Refresh before saving attendance.' }, 409);
+        const updatedAt = new Date(now()).toISOString();
+        const write = await store.setJSON(attendanceKey(input.id), { status: input.status, updatedAt, updatedBy: admin.id }, saved ? { onlyIfMatch: saved.etag } : { onlyIfNew: true });
+        if (!write.modified) return json({ error: 'Attendance changed on another screen. Refresh and review it before saving.' }, 409);
+        return json({ status: input.status, updatedAt });
       }
       return json({ error: 'Unknown action.' }, 400);
     } catch (error) {

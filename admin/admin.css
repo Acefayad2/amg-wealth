@@ -178,3 +178,20 @@
 .captains-records-toggle{display:flex;align-items:center;gap:8px;margin:12px 0}.captains-records-toggle input{width:auto;flex:none}
 #guest-chat-form{display:grid;gap:8px}#guest-chat-form textarea{resize:vertical;min-height:92px}.guest-chat-send-row{display:flex;align-items:center;justify-content:space-between;gap:15px}.guest-chat-send-row>span{font-size:11px;color:#5d705d}.guest-chat-send-row button{min-height:44px}
 @media(max-width:620px){#guest-chat-dialog{width:calc(100vw - 18px)}.guest-chat-card{padding:18px;max-height:calc(100dvh - 18px)}.guest-chat-messages{padding:12px;max-height:32dvh}.guest-text{max-width:94%}.guest-chat-permission{align-items:flex-start;flex-direction:column}.guest-chat-send-row{align-items:flex-start;flex-direction:column}.guest-chat-send-row button{width:100%}}
+
+/* Phone workspace navigation and contacts remain usable inside the native app. */
+.mobile-contacts-toggle{display:none}
+@media(max-width:900px){
+ .workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mobile-contacts-toggle{display:block;width:100%;margin:0 0 12px}
+ .sidebar.focused-mode .mobile-contacts-toggle{display:none}
+ .sidebar.contacts-open .side-heading{display:flex;margin-top:14px}
+ .sidebar.contacts-open .search,.sidebar.contacts-open .list-heading{display:block}
+ .sidebar.contacts-open .contacts{display:grid;max-height:260px;overflow-y:auto}
+ .app input:not([type=checkbox]):not([type=radio]),.app select,.app textarea{font-size:16px!important}
+  .embedded-in-app .sidebar{padding:12px 16px 8px}
+  .embedded-in-app .sidebar-footer{display:none}
+  .embedded-in-app .sidebar.focused-mode .groups{display:none}
+  .embedded-in-app .workspace-nav{margin-bottom:0}
+  .embedded-in-app .mobile-contacts-toggle{margin-top:8px}
+}

@@ -6,6 +6,8 @@ import { learnerProgressCard } from "../admin/licensing-learning.mjs";
 import { licensingSteps, licensingProgress, selectedStepsForStage, taskDone } from "../licensing-progress/steps.js";
 import { normalizeUsPhone } from "../netlify/functions/_shared/us-phone.mjs";
 import { createClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import { isAmgAppHost } from "../integrations/matchup-ui/lib/app-embed.ts";
 import { STATUS_LABELS, contactsForGroupContext, defaultScheduleValue, eligibleTarget, filterContacts, localDayKey, personalizationHint, recurringCalendarEntries, scheduleInputValue, weekCells, weekRangeLabel } from "../admin/core.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -362,6 +364,10 @@ function openLicensingPerson(person = null) {
 }
 
 function showAdminView(view) {
+  if (view !== 'communications') {
+    $('.sidebar').classList.remove('contacts-open');
+    $('#toggle-mobile-contacts')?.setAttribute('aria-expanded', 'false');
+  }
   const inquiries = view === "inquiries";
   const licensing = view === "licensing";
   const captains = view === "captains";
@@ -387,7 +393,7 @@ async function captainsApi(body, signal) {
     signal,
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || 'Captains data could not be loaded.');
+  if (!response.ok) throw Object.assign(new Error(payload.error || 'Captains data could not be loaded.'), { status: response.status });
   return payload;
 }
 
@@ -439,6 +445,7 @@ async function loadCaptains() {
     renderCaptains();
   } catch (error) {
     if ((controller.signal.aborted && !timedOut) || owner !== accountUserId || requestId !== captainsState.requestId) return;
+    if ([401, 403].includes(error.status)) { showLogin('Communications admin access could not be verified. Sign in with an approved account.'); return; }
     captainsState.lastError = timedOut ? 'Saved guest records timed out.' : error.message;
     $('#captains-error').textContent = captainsState.lastError;
     $('#captains-error').hidden = false;
@@ -1230,23 +1237,34 @@ $('#captains-month').addEventListener('change', event => { captainsState.month =
 $('#captains-list').addEventListener('change', async event => {
   const select = event.target.closest('[data-captains-id]');
   if (!select || captainsState.busyId) return;
-  const guest = captainsState.guests.find(item => item.id === select.dataset.captainsId);
-  if (!guest || guest.attendance === select.value) return;
-  const previous = guest.attendance;
+  const displayed = (captainsState.includeRecords ? captainsState.rawGuests : captainsState.guests).find(item => item.id === select.dataset.captainsId);
+  const guest = captainsState.rawGuests.find(item => item.id === select.dataset.captainsId);
+  if (!guest || !displayed || displayed.attendance === select.value) return;
+  const previous = displayed.attendance;
+  const owner = accountUserId;
+  captainsState.controller?.abort();
+  captainsState.requestId += 1;
+  captainsState.loading = false;
   captainsState.busyId = guest.id;
   select.disabled = true;
   try {
-    await captainsApi({ action: 'set_attendance', id: guest.id, status: select.value });
-    guest.attendance = select.value;
+    const saved = await captainsApi({ action: 'set_attendance', id: guest.id, status: select.value, expectedAttendance: guest.attendance, expectedAttendanceAt: guest.attendanceAt || '', expectedEventDate: guest.eventDate });
+    if (accountUserId !== owner) return;
+    guest.attendance = saved.status;
+    guest.attendanceAt = saved.updatedAt;
     select.closest('.captains-row').dataset.attendance = select.value;
     toast('Attendance saved to the Captains Tracker.');
   } catch (error) {
+    if (accountUserId !== owner) return;
+    if ([401, 403].includes(error.status)) { showLogin('Communications admin access could not be verified. Sign in with an approved account.'); return; }
     select.value = previous;
+    toast(error.message);
     $('#captains-error').textContent = error.message;
     $('#captains-error').hidden = false;
   } finally {
     captainsState.busyId = null;
     select.disabled = false;
+    if (accountUserId === owner) void loadCaptains();
   }
 });
 $("#refresh-inquiries").addEventListener("click", () => loadInquiries(1));
@@ -1565,15 +1583,23 @@ async function init() {
     const response = await fetch("/api/admin/config", { headers: { accept: "application/json" } });
     const config = await response.json();
     if (!response.ok) throw new Error(config.error || "CRM backend is not configured.");
-    authClient = createClient(config.url, config.key, {
+    const inApp = isAmgAppHost(window.location.hostname) && window.location.pathname.startsWith('/communications/');
+    document.body.classList.toggle('embedded-in-app', inApp);
+    authClient = inApp ? createBrowserClient(config.url, config.key) : createClient(config.url, config.key, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
     authClient.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") { renderAccountProfile(null); resetInquiries(); resetLicensing(); showLogin(); } });
     $("#login-submit").disabled = false;
     await verifyAdminSession();
+    const view = new URL(window.location.href).searchParams.get('view');
+    if (inApp && accountUserId && ['communications','captains','inquiries','licensing'].includes(view)) showAdminView(view);
   } catch (error) {
     showStartupError(error.message || "AMG could not start secure verification. Retry when your connection is ready.");
   }
 }
 
 init();
+$('#toggle-mobile-contacts')?.addEventListener('click', () => {
+  const open = $('.sidebar').classList.toggle('contacts-open');
+  $('#toggle-mobile-contacts').setAttribute('aria-expanded', String(open));
+});

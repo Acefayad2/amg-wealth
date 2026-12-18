@@ -7,7 +7,7 @@ const functions=source.slice(source.indexOf('async function loadCaptains('),sour
 function fixture(api){
  const fields=new Map();const state={guests:[],date:'2026-12-19',loading:false,syncing:false,requestId:0};let calls=0;
  const timers=new Map();let timerId=0;
- const scope={AbortController,Date,Intl,state,setTimeout:callback=>{const id=++timerId;timers.set(id,callback);return id},clearTimeout:id=>timers.delete(id),lookup:id=>{if(!fields.has(id))fields.set(id,{textContent:'',hidden:true,setAttribute(){}});return fields.get(id)},api:async(...args)=>{calls++;return api(...args)},render:()=>{}};
+ const scope={AbortController,Date,Intl,state,showLogin:()=>{state.guests=[];state.rawGuests=[];state.denied=true},setTimeout:callback=>{const id=++timerId;timers.set(id,callback);return id},clearTimeout:id=>timers.delete(id),lookup:id=>{if(!fields.has(id))fields.set(id,{textContent:'',hidden:true,setAttribute(){}});return fields.get(id)},api:async(...args)=>{calls++;return api(...args)},render:()=>{}};
  vm.runInNewContext(`let accountUserId='owner';const captainsState=this.state;const $=this.lookup;const captainsApi=this.api;const renderCaptains=this.render;const captainsDate=d=>d;${functions};this.load=loadCaptains;this.sync=syncCaptains;this.retire=()=>{accountUserId='another';captainsState.requestId++;captainsState.controller?.abort();captainsState.guests=[];captainsState.loading=false;captainsState.syncing=false};`,scope);
  return{...scope,fields,expire:()=>[...timers.values()].forEach(callback=>callback()),get calls(){return calls}};
 }
@@ -41,4 +41,10 @@ test('a stalled saved-record read preserves prior data and explicitly marks it s
  s.state.guests=[{name:'Last verified guest'}];s.state.checkedAt='2026-12-16T16:00:00Z';
  const pending=s.load();s.expire();await pending;
  assert.equal(s.state.guests[0].name,'Last verified guest');assert.match(s.state.lastError,/timed out/);assert.equal(s.state.loading,false);assert.equal(s.fields.get('#captains-error').hidden,false);
+});
+
+test('revoked admin access removes private attendance records instead of retaining a stale list',async()=>{
+ const s=fixture(()=>{throw Object.assign(Error('Admin required'),{status:403})});
+ s.state.guests=[{name:'Private guest'}];s.state.rawGuests=[{name:'Private guest'}];
+ await s.load();assert.equal(s.state.denied,true);assert.equal(s.state.guests.length,0);assert.equal(s.state.rawGuests.length,0);
 });

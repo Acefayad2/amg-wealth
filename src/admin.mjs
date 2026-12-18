@@ -398,20 +398,27 @@ async function captainsApi(body, signal) {
 }
 
 const captainsMonth = value => value === 'unknown' ? 'unknown' : value.slice(0, 7);
+const captainsMarkup = new WeakMap();
+function updateCaptainsMarkup(selector, markup) {
+  const element = $(selector);
+  if (captainsMarkup.get(element) === markup && element.childNodes.length) return;
+  element.innerHTML = markup;
+  captainsMarkup.set(element, markup);
+}
 
 function renderCaptains() {
   const displayGuests = captainsState.includeRecords ? captainsState.rawGuests : captainsState.guests;
   const months = [...new Set(displayGuests.map(guest => captainsMonth(guest.eventDate)))].sort((a, b) => a === 'unknown' ? 1 : b === 'unknown' ? -1 : b.localeCompare(a));
   if (months.length && !months.includes(captainsState.month)) captainsState.month = months[0];
-  $('#captains-month').innerHTML = months.length ? months.map(month => `<option value="${escapeHtml(month)}">${month === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))}</option>`).join('') : '<option value="">No event months yet</option>';
-  $('#captains-month').value = captainsState.month;
+  updateCaptainsMarkup('#captains-month', months.length ? months.map(month => `<option value="${escapeHtml(month)}">${month === 'unknown' ? 'Date pending' : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))}</option>`).join('') : '<option value="">No event months yet</option>');
+  if ($('#captains-month').value !== captainsState.month) $('#captains-month').value = captainsState.month;
   const monthly = displayGuests.filter(guest => captainsMonth(guest.eventDate) === captainsState.month);
   const days = [...new Set(monthly.map(guest => guest.eventDate))].sort();
   if (!days.includes(captainsState.date)) captainsState.date = days.includes('2026-12-19') ? '2026-12-19' : days[0] || '';
-  $('#captains-date').innerHTML = days.length ? days.map(day => `<option value="${escapeHtml(day)}">${escapeHtml(captainsDate(day))}</option>`).join('') : '<option value="">No event dates yet</option>';
-  $('#captains-date').value = captainsState.date;
-  $('#captains-date').disabled = captainsState.loading || captainsState.syncing;
-  $('#captains-month').disabled = captainsState.loading || captainsState.syncing;
+  updateCaptainsMarkup('#captains-date', days.length ? days.map(day => `<option value="${escapeHtml(day)}">${escapeHtml(captainsDate(day))}</option>`).join('') : '<option value="">No event dates yet</option>');
+  if ($('#captains-date').value !== captainsState.date) $('#captains-date').value = captainsState.date;
+  $('#captains-date').disabled = !days.length || captainsState.syncing || !!captainsState.busyId;
+  $('#captains-month').disabled = !months.length || captainsState.syncing || !!captainsState.busyId;
   $('#sync-captains').disabled = captainsState.syncing || captainsState.loading || !captainsState.date || captainsState.date === 'unknown';
   const guests = monthly.filter(guest => guest.eventDate === captainsState.date);
   const canonicalCount = captainsState.guests.filter(guest => guest.eventDate === captainsState.date).length;
@@ -419,7 +426,7 @@ function renderCaptains() {
   $('#captains-summary').textContent = `${canonicalCount} ${canonicalCount === 1 ? 'guest' : 'guests'} for this event${captainsState.includeRecords ? ` · ${recordCount} admin records shown` : recordCount > canonicalCount ? ` · ${recordCount - canonicalCount} test or extra registration records excluded` : ''} · records kept for six months`;
   const checked = captainsState.checkedAt ? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' }).format(new Date(captainsState.checkedAt)) : null;
   $('#captains-freshness').textContent = captainsState.lastError ? `Update failed. ${checked ? `Showing records last checked ${checked}.` : 'Current records have not been verified.'} Retrying automatically.` : captainsState.loading ? `Updating saved records…${checked ? ` Last checked ${checked}.` : ''}` : checked ? `Live records · checked ${checked} · refreshes automatically` : 'Loading saved records…';
-  $('#captains-list').innerHTML = guests.length ? guests.map(guest => captainsRow(guest, captainsState.busyId)).join('') : '<p class="empty">No guests for this event yet.</p>';
+  updateCaptainsMarkup('#captains-list', guests.length ? guests.map(guest => captainsRow(guest, captainsState.busyId)).join('') : '<p class="empty">No guests for this event yet.</p>');
   $('#captains-list').setAttribute('aria-busy', String(captainsState.loading || captainsState.syncing));
 }
 

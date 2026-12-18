@@ -7,14 +7,15 @@ const now = Date.parse('2026-12-12T15:00:00Z');
 const origin = 'https://anointedmoneygroup.com';
 const entries = new Map();
 const store = {
-  async setJSON(key, value, options) { if (options?.onlyIfNew && entries.has(key)) return { modified: false }; entries.set(key, value); return { modified: true }; },
+  async setJSON(key, value, options) { if (options?.onlyIfNew && entries.has(key) || options?.onlyIfMatch && options.onlyIfMatch !== JSON.stringify(entries.get(key))) return { modified: false }; entries.set(key, value); return { modified: true }; },
+  async getWithMetadata(key) { return entries.has(key) ? {data:structuredClone(entries.get(key)),etag:JSON.stringify(entries.get(key))} : null; },
   async get(key) { return entries.get(key) ?? null; },
   async list({ prefix }) { return { blobs: [...entries.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }; },
   async delete(key) { entries.delete(key); },
 };
 const admin = createAdminCaptainsHandler({ authenticate: async req => { if (req.headers.get('authorization') !== 'Bearer admin') throw Object.assign(new Error('Sign in required.'), { status: 401 }); return { id: 'admin-1' }; }, getStore: () => store, now: () => now });
 const intake = createIntakeHandler({ webhookSecret: 'form-secret', sessionSecret: 'session-secret', getStore: () => store, now: () => now });
-const request = (body, token = 'admin') => new Request(`${origin}/api/admin/captains`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const request = (body, token = 'admin') => new Request(`${origin}/api/admin/captains`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body.action === 'set_attendance' ? { expectedAttendance: entries.get(`attendance/${body.id?.slice(7)}`)?.status || 'pending', expectedAttendanceAt: entries.get(`attendance/${body.id?.slice(7)}`)?.updatedAt || '', expectedEventDate: entries.get(body.id)?.eventDate || 'unknown', ...body } : body) });
 const submission = (id = 'HighLevelGuestABC123', date = '2026-12-19', overrides = {}) => new Request(`${origin}/api/captains-intake`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-amg-captains-secret': 'form-secret' }, body: JSON.stringify({ customData: { amg_captains_form_id: MANUAL_FORM_ID, amg_captains_location_id: LOCATION_ID, amg_captains_contact_id: id, amg_captains_baseshop: 'CFC', amg_captains_event_date: date }, first_name: 'Fictional', last_name: 'Guest', phone: '+12025550101', ...overrides }) });
 
 test('a separate HighLevel form adds a dated guest without SMS and the admin records attendance', async () => {
@@ -69,4 +70,27 @@ test('six-month retention hides and purges only expired guest records', async ()
   assert.equal(entries.has(old), false);
   assert.equal(entries.has(`attendance/${old.slice(7)}`), false);
   assert.equal(entries.has(current), true);
+});
+
+test('stale attendance and changed event snapshots cannot overwrite a teammate update',async()=>{
+  const id=guestKey('stale-fixture');entries.set(id,{name:'Fictional attendance',team:'AMG',eventDate:'2026-12-19',addedAt:new Date(now).toISOString()});
+  const original={action:'set_attendance',id,status:'attended',expectedAttendance:'pending',expectedAttendanceAt:'',expectedEventDate:'2026-12-19'};
+  assert.equal((await admin(request(original))).status,200);
+  assert.equal((await admin(request({...original,status:'no_show'}))).status,409);
+  assert.equal(entries.get(`attendance/${id.slice(7)}`).status,'attended');
+  assert.equal((await admin(request({...original,expectedEventDate:'2026-12-20'}))).status,409);
+});
+test('concurrent attendance writes sharing one revision allow only one conditional write',async()=>{
+  const id=guestKey('concurrent-fixture');entries.set(id,{name:'Fictional concurrency',team:'AMG',eventDate:'2026-12-19',addedAt:new Date(now).toISOString()});
+  const base={action:'set_attendance',id,expectedAttendance:'pending',expectedAttendanceAt:'',expectedEventDate:'2026-12-19'};
+  const responses=await Promise.all(['attended','no_show'].map(status=>admin(request({...base,status}))));
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+});
+test('revoked admin cannot write attendance and a captured older UI must refresh',async()=>{
+  const id=guestKey('revoked-fixture');entries.set(id,{name:'Fictional revocation',team:'AMG',eventDate:'2026-12-19',addedAt:new Date(now).toISOString()});let checks=0;
+  const handler=createAdminCaptainsHandler({authenticate:async()=>{if(++checks>1)throw Object.assign(Error('Admin access required'),{status:403});return{id:'admin-1'}},getStore:()=>store,now:()=>now});
+  assert.equal((await handler(request({action:'set_attendance',id,status:'attended'}))).status,403);
+  assert(!entries.has(`attendance/${id.slice(7)}`));
+  const legacy=new Request(`${origin}/api/admin/captains`,{method:'POST',headers:{authorization:'Bearer admin'},body:JSON.stringify({action:'set_attendance',id,status:'attended'})});
+  assert.equal((await admin(legacy)).status,409);
 });

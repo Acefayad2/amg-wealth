@@ -57,6 +57,35 @@ export function filterContacts(contacts, query) {
   );
 }
 
+const contactCollator = new Intl.Collator("en-US", { sensitivity: "base", numeric: true });
+const contactName = (contact) => String(contact.full_name ?? "").trim();
+const contactSurname = (name) => {
+  if (name.includes(",")) return name.split(",")[0].trim();
+  const words = name.split(/\s+/);
+  if (words.length > 1 && /^(?:jr|sr|ii|iii|iv)\.?$/i.test(words.at(-1))) words.pop();
+  return words.at(-1);
+};
+const contactCreated = (contact) => {
+  const date = Date.parse(contact.created_at);
+  return Number.isFinite(date) ? date : -Infinity;
+};
+
+export function sortContacts(contacts, order = "name") {
+  return [...contacts].sort((a, b) => {
+    if (order === "newest") {
+      const newest = contactCreated(b) - contactCreated(a);
+      if (newest) return newest;
+    }
+    const left = contactName(a);
+    const right = contactName(b);
+    return Number(!left) - Number(!right)
+      || contactCollator.compare(contactSurname(left), contactSurname(right))
+      || contactCollator.compare(left, right)
+      || contactCollator.compare(a.phone ?? "", b.phone ?? "")
+      || contactCollator.compare(a.id ?? "", b.id ?? "");
+  });
+}
+
 export function contactsForGroupContext(contacts, groupId) {
   if (!groupId) return contacts;
   return contacts.filter((contact) => contact.group_ids?.includes(groupId));

@@ -8,7 +8,7 @@ import { normalizeUsPhone } from "../netlify/functions/_shared/us-phone.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
 import { isAmgAppHost } from "../integrations/matchup-ui/lib/app-embed.ts";
-import { STATUS_LABELS, contactsForGroupContext, defaultScheduleValue, eligibleTarget, filterContacts, localDayKey, personalizationHint, recurringCalendarEntries, scheduleInputValue, weekCells, weekRangeLabel } from "../admin/core.mjs";
+import { STATUS_LABELS, contactsForGroupContext, defaultScheduleValue, eligibleTarget, filterContacts, sortContacts, localDayKey, personalizationHint, recurringCalendarEntries, scheduleInputValue, weekCells, weekRangeLabel } from "../admin/core.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const state = { contacts: [], sidebar_names: {}, groups: [], messages: [], recurring_reminders: [], scheduler_events: [], admin_invitations: [], dispatch_control: { individual_enabled: false, scheduled_enabled: false, version: 1, audit: [] }, storage_verified: false, transport: {}, week: new Date(), search: "", selectedGroupId: null, composerGroupId: null, draftId: null, messageEditSnapshot: null, messageRequestKey: null, messageBusy: false, pendingScheduleSave: null, contactBusy: false, contactEditVersion: null, recurringDraftId: null, recurringEditSnapshot: null, recurringRequestKey: null, recurringBusy: false, recurringStatusBusy: false, dispatchBusy: false, pendingDispatchChange: null, adminInviteBusy: false };
@@ -830,8 +830,15 @@ function renderContacts() {
   const contacts = filterContacts(state.contacts.map((contact) => ({
     ...contact, full_name: state.sidebar_names?.[contact.id] || null,
   })), state.search);
+  const sortControl = $("#contact-sort");
+  const newestOption = sortControl.querySelector('[value="newest"]');
+  const datesAvailable = state.contacts.some((contact) => Number.isFinite(Date.parse(contact.created_at)));
+  newestOption.disabled = state.contacts.length > 0 && !datesAvailable;
+  newestOption.textContent = newestOption.disabled ? "Newest added (dates unavailable)" : "Newest added";
+  if (newestOption.disabled && sortControl.value === "newest") sortControl.value = "name";
+  const sortedContacts = sortContacts(contacts, sortControl.value);
   $("#contact-count").textContent = state.contacts.length;
-  $("#contacts").innerHTML = contacts.length ? contacts.map((contact) => `
+  $("#contacts").innerHTML = sortedContacts.length ? sortedContacts.map((contact) => `
     <button class="contact-button" data-contact="${contact.id}">
       <span class="avatar">${contact.full_name ? escapeHtml(initials(contact.full_name)) : "☎"}</span>
       <span class="contact-copy"><strong>${escapeHtml(contactLabel(contact))}</strong><small>${contact.full_name ? escapeHtml(contact.phone) : "Phone-only contact"}</small></span>
@@ -1441,6 +1448,7 @@ $("#licensing-activity-list").addEventListener("click", (event) => {
 $("#new-message").addEventListener("click", () => openComposer());
 $("#group-new-message").addEventListener("click", composeSelectedGroup);
 $("#add-contact").addEventListener("click", () => openContact());
+$("#contact-sort").addEventListener("change", renderContacts);
 $("#contact-search").addEventListener("input", (event) => { state.search = event.target.value; renderContacts(); });
 $("#contact-consent").addEventListener("change", updateManualOptInConfirmation);
 $("#target-type").addEventListener("change", (event) => {
@@ -1575,6 +1583,14 @@ async function init() {
       },
       admin_invitations: [],
     });
+    if (previewMode === "contacts") {
+      state.contacts = [
+        { id: "preview-a", phone: "+12025550123", created_at: "2026-11-10T12:00:00Z", consent_status: "pending" },
+        { id: "preview-b", phone: "+12025550124", created_at: "2026-11-01T12:00:00Z", consent_status: "opted_out" },
+        { id: "preview-c", phone: "+12025550125", created_at: null, consent_status: "pending" },
+      ];
+      state.sidebar_names = { "preview-a": "Ana Young", "preview-b": "Zia Alvarez" };
+    }
     render();
     if (previewMode === "inquiries" || previewMode === "inquiries-empty" || previewMode === "inquiries-error") {
       Object.assign(inquiryState, {

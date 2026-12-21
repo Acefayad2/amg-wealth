@@ -29,6 +29,14 @@ export default async function handler(req: Request, _context: Context) {
       const { data: adminInvitations, error: invitationError } = await client.rpc("amg_crm_get_admin_invitations");
       if (invitationError) rpcError(invitationError);
       const contacts = (data as { contacts?: { id: string; phone: string }[] })?.contacts || [];
+      // Only enrich rows returned by the admin-authorized CRM state RPC.
+      const createdRows: { id: string; created_at: Date }[] = contacts.length
+        ? await Promise.resolve().then(() => getPool().query(
+          "SELECT id, created_at FROM amg_private.crm_contacts WHERE id = ANY($1::uuid[])",
+          [contacts.map(({ id }) => id)],
+        )).then((result) => result.rows).catch(() => [])
+        : [];
+      const createdById = new Map(createdRows.map(({ id, created_at }) => [id, created_at]));
       const accountRows = await Promise.resolve().then(() => getPool().query(`
         SELECT a.id, a.full_name, a.phone FROM public.amg_app_profiles a
         JOIN auth.users u ON u.id = a.id
@@ -43,7 +51,8 @@ export default async function handler(req: Request, _context: Context) {
         enabled: Boolean((dispatchControl as { individual_enabled?: boolean; scheduled_enabled?: boolean })?.individual_enabled
           || (dispatchControl as { individual_enabled?: boolean; scheduled_enabled?: boolean })?.scheduled_enabled) && !emergencyDisabled,
       });
-      return json({ ...(data as Record<string, unknown>), sidebar_names: accountSidebarNames(contacts, accountRows), dispatch_control: dispatchControl, scheduler_events: schedulerEvents,
+      return json({ ...(data as Record<string, unknown>), contacts: contacts.map((contact) => ({ ...contact, created_at: createdById.get(contact.id) ?? null })),
+        sidebar_names: accountSidebarNames(contacts, accountRows), dispatch_control: dispatchControl, scheduler_events: schedulerEvents,
         admin_invitations: adminInvitations,
         storage_verified: await verifyCrmStorage(),
         transport: { ...transport, emergency_disabled: emergencyDisabled } });

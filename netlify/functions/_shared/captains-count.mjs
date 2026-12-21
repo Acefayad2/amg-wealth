@@ -1,4 +1,4 @@
-import { inviterFromSubmission, saveInviterCredit } from './inviter-credit.mjs';
+import { creditKey, validCredit, inviterFromSubmission, saveInviterCredit } from './inviter-credit.mjs';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const FORM_ID = '9uaKMC8UAtKgK94B0fFk';
@@ -77,6 +77,7 @@ export const phone = value => {
   const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
   return /^[2-9]\d{2}[2-9]\d{6}$/.test(national) ? `+1${national}` : null;
 };
+export const captainsGuestEmail = value => typeof value === 'string' && value.trim().length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.trim()) ? value.trim() : null;
 export const phoneHash = (secret, value) => createHmac('sha256', secret).update(`captains-phone:v1:${value}`).digest('hex');
 export const guestKey = id => `guests/${createHash('sha256').update(id).digest('hex')}`;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -142,10 +143,15 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         const page = blobs.slice(start, start + 50);
         const records = await Promise.all(page.map(blob => store.get(blob.key, { type: 'json' })));
         const attendance = await Promise.all(page.map(blob => store.get(`attendance/${blob.key.slice(7)}`, { type: 'json' })));
+        const credits = await Promise.all(records.map((record, index) => {
+          const key = record && !isExpired(record, now()) ? creditKey(page[index].key, eventDay(record)) : null;
+          return key ? store.get(key, { type: 'json' }) : null;
+        }));
         for (let index = 0; index < records.length; index++) {
           const record = records[index];
           if (!record || isExpired(record, now())) continue;
-          guests.push({ name: record.name, team: team(record.team), day: eventDay(record), booking: record.booking, response: record.response, smsOptedOut: record.smsOptedOut, attendance: attendance[index]?.status });
+          const inviter = validCredit(credits[index], eventDay(record));
+          guests.push({ inviterName: inviter?.name ?? null, name: record.name, team: team(record.team), day: eventDay(record), booking: record.booking, response: record.response, smsOptedOut: record.smsOptedOut, attendance: attendance[index]?.status });
         }
       }
       const selectedDay = new URL(req.url).searchParams.get('date');
@@ -176,7 +182,7 @@ export function createReportHandler({ passcode, sessionSecret, getStore, now = (
         const attendance = guest.attendance === 'attended' ? 'Attended' : guest.attendance === 'no_show' ? 'Did not attend' : 'Attendance pending';
         const booking = guest.booking ? `${escapeHtml(guest.booking.date)} ${escapeHtml(guest.booking.time)} · ` : '';
         const venue = guest.booking?.source === 'quo_sync' && guest.booking?.venue ? `<small>${escapeHtml(guest.booking.venue)}</small>` : '';
-        return `<li class="reply-${status.className}"><span><strong>${escapeHtml(guest.name || 'Guest name pending')}</strong><small>${booking}${attendance}</small>${venue}</span><span class="status status-${status.className}">${status.label}</span></li>`;
+        return `<li class="reply-${status.className}"><span><strong>${escapeHtml(guest.name || 'Guest name pending')}</strong><small>Invited by: ${escapeHtml(guest.inviterName || 'Not recorded')}</small><small>${booking}${attendance}</small>${venue}</span><span class="status status-${status.className}">${status.label}</span></li>`;
       }).join('');
       return response(`${header}<a class="crumb" href="${captainsLink(selectedDay)}">← ${dateHeading}</a><h2>${escapeHtml(selectedTeam)} · ${teamGuests.length} ${teamGuests.length === 1 ? 'guest' : 'guests'}</h2><div class="response-key" aria-label="Text reply color key"><span class="key-confirmed"><i aria-hidden="true"></i>Green: confirmed by text</span><span class="key-follow-up"><i aria-hidden="true"></i>Yellow: needs follow-up</span><span class="key-declined"><i aria-hidden="true"></i>Red: not attending</span></div><ul class="guest-list">${rows}</ul><p class="note">Colors show text replies. Attendance is recorded separately in AMG Communications.</p>`);
     } catch {
@@ -205,6 +211,7 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
     try {
       const guestName = [data.first_name, data.last_name].filter(part => typeof part === 'string' && part.trim()).join(' ').trim().slice(0, 120);
       const number = phone(data.phone);
+      const guestEmail = number && sessionSecret ? captainsGuestEmail(data.email) : null;
       const suppliedEventDate = customData.amg_captains_event_date || data.amg_captains_event_date || data.event_date || data.calendar?.startTime;
       const selectedEventDate = eventDate(suppliedEventDate);
       if (suppliedEventDate && !selectedEventDate) return json({ error: 'Invalid event date' }, 400);
@@ -221,7 +228,7 @@ export function createIntakeHandler({ webhookSecret, sessionSecret, getStore, pr
           return json({ status: 'already_counted' });
         }
       }
-      const result = await store.setJSON(key, { team: baseshop, addedAt: new Date(now()).toISOString(), ...(manual ? { source: 'manual_form' } : {}), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
+      const result = await store.setJSON(key, { team: baseshop, addedAt: new Date(now()).toISOString(), ...(manual ? { source: 'manual_form' } : {}), ...(selectedEventDate ? { eventDate: selectedEventDate } : {}), ...(guestName ? { name: guestName } : {}), ...(guestEmail ? { guestEmail, guestEmailPhoneHash: phoneHash(sessionSecret, number) } : {}), ...(number && sessionSecret ? { phoneHash: phoneHash(sessionSecret, number) } : {}) }, { onlyIfNew: true });
       if (selectedEventDate) await saveInviterCredit(store, key, selectedEventDate, inviter);
       if (!result.modified && selectedEventDate) {
         const current = await store.get(key, { type: 'json' });

@@ -158,7 +158,7 @@ export function boardModel(guests, params = new URLSearchParams(), now = Date.no
     eventTotals: totals(selected), eventRanking: ranking(selected, metric),
     teams,
     guests: visible.sort((a, b) => a.name.localeCompare(b.name)).map(g => ({
-      name: g.name, team: g.team, attendance: g.attendance, reply: replyStatus(g),
+      name: g.name, team: g.team, inviterName: g.inviterConflict ? null : g.inviter?.name ?? null, attendance: g.attendance, reply: replyStatus(g),
     })),
     undated: guests.filter(g => g.day === 'unknown').length,
   };

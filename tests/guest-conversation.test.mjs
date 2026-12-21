@@ -19,3 +19,16 @@ test('changed guest or revoked membership withholds every private result',async(
 test('older-page cursors stay direction-scoped; done directions never read again',async()=>{const s=setup();const res=await s.run('&incoming=older-in&outgoing=done');assert.equal(res.status,200);const messageCalls=s.calls.filter(c=>c.url.pathname==='/messages');assert.equal(messageCalls.length,1);assert.equal(messageCalls[0].url.searchParams.get('after'),'older-in');assert.equal(messageCalls[0].url.searchParams.get('direction'),'incoming');});
 test('incomplete pagination and repeated cursors fail closed',async()=>{for(const payload of [{data:[]},{data:[],nextCursor:'same'}]){const s=setup({guest:{booking:null},crmPhone:guestPhone,provider:async()=>Response.json(payload)});assert.equal((await s.run('&incoming=same')).status,503);}});
 test('uncertain-send lookup uses exact request key, admin, contact and guest phone without writes',async()=>{const key='11111111-1111-4111-8111-111111111111',s=setup();const data=await(await s.run(`&requestKey=${key}`)).json();assert.deepEqual(s.statusCalls,[[key,'actor','contact',guestPhone]]);assert.equal(data.pendingSend.status,'queued');assert(s.calls.every(c=>!c.init.method));});
+
+test('the admin card returns an optional valid registration email only after guest verification',async()=>{
+  const email='fictional@example.invalid';
+  const guestEmailPhoneHash=phoneHash(secret,guestPhone);
+  const valid=await(await setup({guest:{guestEmail:email,guestEmailPhoneHash}}).run()).json();
+  assert.equal(valid.guest.email,email);
+  assert.equal(valid.guest.phone,guestPhone);
+  for(const guestEmail of [null,'{{contact.email}}','not an email','evil@example.test\nsecond@example.test']){
+    assert.equal((await(await setup({guest:{guestEmail,guestEmailPhoneHash}}).run()).json()).guest.email,null);
+  }
+  assert.equal((await(await setup({guest:{guestEmail:email,guestEmailPhoneHash:'f'.repeat(64)}}).run()).json()).guest.email,null);
+  assert(!JSON.stringify(await(await setup({denied:true,guest:{guestEmail:email,guestEmailPhoneHash}}).run()).json()).includes(email));
+});

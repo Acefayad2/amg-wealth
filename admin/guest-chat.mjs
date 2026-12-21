@@ -60,8 +60,8 @@ export function mountGuestChat({ read, send, owner, guestById, ready, manageCont
   const session = createGuestChatSession({ read, send, owner, changed(state) {
     const data = state.data;
     $('guest-chat-name').textContent = state.guest?.name || 'Guest conversation';
-    $('guest-chat-details').textContent = state.guest ? `${state.guest.team} · ${state.guest.eventDate}` : '';
-    $('guest-chat-route').textContent = data ? `AMG ${data.sender} ↔ Guest ${data.guest.phone}` : '';
+    $('guest-chat-details').textContent = state.guest ? `${state.guest.team} · ${state.guest.eventDate} · Invited by: ${state.guest.inviterName || "Not recorded"}` : '';
+    $('guest-chat-route').textContent = data ? `Guest phone: ${data.guest.phone}${data.guest.email ? ` · Email: ${data.guest.email}` : ''} · Texting from AMG ${data.sender}` : state.guest ? 'Guest phone: not yet verified' : '';
     $('guest-chat-status').textContent = state.notice || (state.loading ? 'Loading the guest’s Quo conversation…' : data ? 'New replies refresh every 30 seconds while this is open.' : '');
     $('guest-chat-error').textContent = state.error;
     $('guest-chat-older').hidden = !state.hasMore;

@@ -1,4 +1,4 @@
-import { eventDay, isExpired, phone, phoneHash } from './captains-count.mjs';
+import { captainsGuestEmail, eventDay, isExpired, phone, phoneHash } from './captains-count.mjs';
 import { AMG_NUMBER } from './captains-sync.mjs';
 import { isOptOutKeyword } from '../../../integrations/message-content.mjs';
 
@@ -77,7 +77,7 @@ export function createGuestConversationHandler({ authenticate, getStore, findCon
       if (!current || current.phoneHash !== guest.phoneHash || isExpired(current, now())) throw fail('Guest details changed. Reopen the guest.', 409);
       stopped ||= current.smsOptedOut === true;
       await authenticate(req);
-      return json({ guest: { id, name: current.name || 'Guest name pending', team: current.team, eventDate: eventDay(current), phone: participant }, sender: AMG_NUMBER,
+      return json({ guest: { id, name: current.name || 'Guest name pending', team: current.team, eventDate: eventDay(current), phone: participant, email: current.guestEmailPhoneHash === current.phoneHash ? captainsGuestEmail(current.guestEmail) : null }, sender: AMG_NUMBER,
         messages, cursors, hasMore: Object.values(cursors).some(c => c !== 'done'),
         contact: contact ? { id: contact.id, consent: contact.consent_status } : null,
         canSend: !stopped && contact?.consent_status === 'opted_in', stopped,

@@ -94,3 +94,22 @@ test('revoked admin cannot write attendance and a captured older UI must refresh
   const legacy=new Request(`${origin}/api/admin/captains`,{method:'POST',headers:{authorization:'Bearer admin'},body:JSON.stringify({action:'set_attendance',id,status:'attended'})});
   assert.equal((await admin(legacy)).status,409);
 });
+
+test('guest list and passcode view show saved inviter without exposing guest contact data', async () => {
+  const id = guestKey('GuestCardFixture:2026-12-19');
+  const original = submission('GuestCardFixture', '2026-12-19', {
+    customData: { amg_captains_form_id: MANUAL_FORM_ID, amg_captains_location_id: LOCATION_ID, amg_captains_contact_id: 'GuestCardFixture', amg_captains_baseshop: 'CFC', amg_captains_event_date: '2026-12-19', amg_captains_agent_first: 'Fixture', amg_captains_agent_last: 'Inviter', amg_captains_agent_code: 'ABCD' },
+    first_name: 'Card', last_name: 'Fixture', email: 'guest@example.invalid', phone: '+12025550109',
+  });
+  assert.equal((await intake(original)).status, 200);
+  assert.equal(entries.get(id).guestEmail, 'guest@example.invalid');
+  assert(!JSON.stringify(entries.get(id)).includes('+12025550109'));
+  const snapshot = await (await admin(new Request(origin + '/api/admin/captains', { headers:{authorization:'Bearer admin'} }))).json();
+  assert.equal(snapshot.guests.find(g => g.id === id).inviterName, 'Fixture Inviter');
+  assert(!JSON.stringify(snapshot).includes('guest@example.invalid'));
+  assert(!JSON.stringify(snapshot).includes('ABCD'));
+  const report = createReportHandler({ passcode:'pass', sessionSecret:'session-secret', getStore:()=>store, now:()=>now });
+  const html = await (await report(new Request(origin + '/captains?date=2026-12-19&baseshop=CFC', {headers:{cookie:sessionCookie('session-secret', now)}}))).text();
+  assert.match(html, /Invited by: Fixture Inviter/);
+  assert.doesNotMatch(html, /guest@example\.invalid|12025550109/);
+});

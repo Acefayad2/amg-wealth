@@ -421,7 +421,7 @@ function renderCaptains() {
   $('#captains-month').disabled = !months.length || captainsState.syncing || !!captainsState.busyId;
   $('#sync-captains').disabled = captainsState.syncing || captainsState.loading || !captainsState.date || captainsState.date === 'unknown';
   const query = (captainsState.query || '').trim().toLocaleLowerCase();
-  const guests = monthly.filter(guest => guest.eventDate === captainsState.date && (!query || `${guest.name} ${guest.team}`.toLocaleLowerCase().includes(query)));
+  const guests = monthly.filter(guest => guest.eventDate === captainsState.date && (!query || `${guest.name} ${guest.team} ${guest.inviterName || ""}`.toLocaleLowerCase().includes(query)));
   const canonicalCount = captainsState.guests.filter(guest => guest.eventDate === captainsState.date).length;
   const recordCount = captainsState.rawGuests.filter(guest => guest.eventDate === captainsState.date).length;
   $('#captains-summary').textContent = `${canonicalCount} ${canonicalCount === 1 ? 'guest' : 'guests'} for this event${captainsState.includeRecords ? ` · ${recordCount} admin records shown` : recordCount > canonicalCount ? ` · ${recordCount - canonicalCount} test or extra registration records excluded` : ''}${query ? ` · ${guests.length} matching search` : ''} · records kept for six months`;

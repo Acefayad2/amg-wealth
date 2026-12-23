@@ -6,10 +6,10 @@ import { licensingSteps } from '../licensing-progress/steps.js';
 const winter9 = Date.parse('2026-12-16T14:00:00Z');
 const person = (id, extra = {}) => ({ id, name: id, created_at: '2026-12-02T10:00:00Z', tasks: {}, exam_status: 'studying', track: 'both', ...extra });
 const completeTasks = Object.fromEntries(licensingSteps.flatMap(step => step.tasks).map(key => [key, { done: true }]));
-function fixture({ now = winter9, apiKey = 'fixture-key', production = true, manual = false, people = [person('Aster')], send } = {}) {
+function fixture({ now = winter9, apiKey = 'fixture-key', production = true, manual = false, people = [person('Aster')], send, getTravelResponses } = {}) {
   const entries = new Map(); let reads = 0; const calls = [];
   const store = { get: async key => entries.get(key), setJSON: async (key, value, options) => { if (options?.onlyIfNew && entries.has(key)) return { modified: false }; entries.set(key, value); return { modified: true }; } };
-  const run = createLicensingDigestJob({ getStore: () => store, getPeople: async () => { reads++; return people; }, apiKey, production, manual, now: () => now,
+  const run = createLicensingDigestJob({ getStore: () => store, getPeople: async () => { reads++; return people; }, apiKey, production, manual, getTravelResponses, now: () => now,
     send: async (url, options) => { calls.push({ url, options }); return send ? send(url, options) : Response.json({ id: 'email-fixture' }); } });
   return { run, entries, calls, people, get reads() { return reads; } };
 }
@@ -120,4 +120,46 @@ test('manual retries after an uncertain provider reply retain the original exact
   assert.equal(f.calls[0].options.body,f.calls[1].options.body);
   assert.equal(f.calls[0].options.headers['idempotency-key'],f.calls[1].options.headers['idempotency-key']);
   assert.equal((await f.run()).status,'already_sent');
+});
+
+test('the daily email reports travel beside licensing and freezes both for a retry', async () => {
+  let calls = 0, reads = 0;
+  const travel = [{ full_name: 'Fictional <Agent>', team_name: 'AMG', flight_booked: true, ticket_purchased: false, room_booked: true, email: 'omit@example.com' }];
+  const f = fixture({
+    getTravelResponses: async () => { reads++; return travel; },
+    send: async () => { if (++calls === 1) throw Error('timeout'); return Response.json({ id: 'check-in-fixture' }); },
+  });
+  assert.equal((await f.run()).status, 'retry_pending');
+  travel[0].ticket_purchased = true;
+  assert.equal((await f.run()).status, 'sent');
+  assert.equal(reads, 1);
+  assert.equal(f.calls[0].options.body, f.calls[1].options.body);
+  const report = JSON.parse(f.calls[0].options.body);
+  assert.match(report.text, /Fictional <Agent> \(AMG\) · Flight: Yes · Ticket: Not yet · Room: Yes/);
+  assert.match(report.text, /Aster/);
+  assert.match(report.html, /Fictional &lt;Agent&gt;/);
+  assert.doesNotMatch(report.text + report.html, /omit@example\.com/);
+});
+
+test('previews, manual sends, off-hour jobs and days after the event skip travel reads', async () => {
+  let reads = 0;
+  const getTravelResponses = async () => { reads++; return []; };
+  const preview = fixture({ production: false, getTravelResponses });
+  assert.equal((await preview.run()).status, 'preview_disabled');
+  assert.equal((await fixture({ now: winter9 - 3600000, getTravelResponses }).run()).status, 'not_due');
+  for (const options of [{ manual: true }, { now: Date.parse('2027-01-18T14:00:00Z') }]) {
+    const f = fixture({ ...options, getTravelResponses });
+    assert.equal((await f.run()).status, 'sent');
+    assert.doesNotMatch(f.calls[0].options.body, /Big Event travel check-ins/);
+  }
+  assert.equal(reads, 0);
+});
+
+test('the existing licensing update survives an unavailable travel section', async () => {
+  const f = fixture({ getTravelResponses: async () => { throw Error('unavailable'); } });
+  assert.equal((await f.run()).status, 'sent');
+  const report = JSON.parse(f.calls[0].options.body);
+  assert.match(report.text, /Travel check-ins couldn’t be loaded/);
+  assert.match(report.text, /Aster/);
+  assert.doesNotMatch(report.text, /No check-ins submitted yet/);
 });

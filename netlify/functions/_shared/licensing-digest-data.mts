@@ -10,3 +10,12 @@ export async function getLicensingDigestPeople(now: string) {
     ORDER BY full_name, id`, [now]);
   return rows;
 }
+
+export async function getBigEventTravelResponses() {
+  const { rows } = await getInquiryPool().query(`SELECT full_name, team_name,
+    flight_booked, ticket_purchased, room_booked
+    FROM amg_private.big_event_travel_responses
+    WHERE event_key = $1
+    ORDER BY full_name, user_id`, ['san-diego-2027']);
+  return rows;
+}

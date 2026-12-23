@@ -1,6 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import type { Config, Context } from '@netlify/functions';
-import { getLicensingDigestPeople } from './_shared/licensing-digest-data.mts';
+import { getBigEventTravelResponses, getLicensingDigestPeople } from './_shared/licensing-digest-data.mts';
 import { createLicensingDigestJob, DIGEST_STORE } from '../../integrations/licensing-digest.mjs';
 
 export default async function licensingDailyDigest(_request: Request, context: Context) {
@@ -9,6 +9,7 @@ export default async function licensingDailyDigest(_request: Request, context: C
     apiKey: Netlify.env.get('AMG_LICENSING_RESEND_KEY'),
     getStore: () => getStore({ name: DIGEST_STORE, consistency: 'strong' }),
     getPeople: getLicensingDigestPeople,
+    getTravelResponses: getBigEventTravelResponses,
   });
   const result = await run();
   console.log(JSON.stringify({ licensingDigest: result }));

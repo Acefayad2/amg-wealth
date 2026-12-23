@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Reset your AMG password | Anointed Money Group</title>
+  <meta name="description" content="Open AMG App to set a new password.">
+  <link rel="canonical" href="https://anointedmoneygroup.com/app/reset-password/">
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon-circle.png?v=20261114">
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="/"><img src="/assets/logo-mark.webp" alt="" width="46" height="46"><span>Anointed Money Group</span></a>
+    <nav aria-label="App navigation"><a href="/app/">AMG App</a><a href="/app/support/">Support</a></nav>
+  </header>
+  <main id="main">
+    <p class="eyebrow">AMG App</p>
+    <h1>Reset your password in AMG App</h1>
+    <p class="lead" id="reset-status">Checking your reset link…</p>
+    <div class="actions" id="reset-action"></div>
+    <p>If AMG does not open, update it in TestFlight or <a href="/app/support/">contact AMG support</a>.</p>
+  </main>
+  <footer><nav aria-label="App resources"><a href="/app/privacy/">App privacy policy</a><a href="/app/support/">App support</a><a href="/">AMG website</a></nav><p>© 2026 Anointed Money Group</p></footer>
+  <script>
+    const resetHash = location.hash;
+    const resetParams = new URLSearchParams(resetHash.slice(1));
+    history.replaceState(null, "", location.pathname);
+    const status = document.getElementById("reset-status");
+    if (resetParams.get("type") === "recovery" && resetParams.get("access_token") && resetParams.get("refresh_token")) {
+      status.textContent = "Open AMG App to choose a new password.";
+      const link = document.createElement("a");
+      link.className = "button";
+      link.textContent = "Open AMG App to reset password";
+      link.href = "com.anointedmoneygroup.amgapp://reset-password" + resetHash;
+      document.getElementById("reset-action").append(link);
+    } else {
+      status.textContent = "This reset link is incomplete or expired. Open AMG App and request a new password reset email.";
+      const link = document.createElement("a");
+      link.className = "button";
+      link.textContent = "Open AMG App";
+      link.href = "com.anointedmoneygroup.amgapp://login";
+      document.getElementById("reset-action").append(link);
+    }
+  </script>
+</body>
+</html>
